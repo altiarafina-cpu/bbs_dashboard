@@ -1,0 +1,1389 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BBS Initiatives Dashboard</title>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+--bg:#f3f5ef;--surface:#fff;--surface2:#eef0e9;--border:#dde0d5;
+--txt:#1c2614;--txt2:#556344;--txt3:#8a9878;
+--g1:#4a8c3f;--g2:#7ab648;--g3:#a8cc78;--g4:#d4edaa;
+--amber:#d4832a;--sky:#3a8db5;--rose:#c2474a;--purple:#7854a8;
+--shadow:0 2px 8px rgba(0,0,0,.07),0 1px 3px rgba(0,0,0,.05);
+--shadowMd:0 6px 20px rgba(0,0,0,.1),0 2px 6px rgba(0,0,0,.06);
+--r:14px;--rs:8px;
+}
+body{font-family:'Plus Jakarta Sans',sans-serif;background:var(--bg);color:var(--txt);min-height:100vh;display:flex}
+
+/* SIDEBAR */
+#sidebar{width:230px;flex-shrink:0;background:var(--txt);display:flex;flex-direction:column;position:fixed;top:0;left:0;bottom:0;z-index:200;transition:width .25s}
+#sidebar.slim{width:64px}
+.sl-logo{padding:18px 16px 14px;border-bottom:1px solid rgba(255,255,255,.1);display:flex;align-items:center;gap:10px;overflow:hidden}
+.sl-logo-icon{width:36px;height:36px;background:var(--g2);border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0}
+.sl-logo-text{overflow:hidden}
+.sl-logo-text div:first-child{font-size:13px;font-weight:800;color:#fff;white-space:nowrap}
+.sl-logo-text div:last-child{font-size:10px;color:rgba(255,255,255,.45);white-space:nowrap;margin-top:1px}
+.sl-nav{flex:1;padding:10px 8px;overflow-y:auto}
+.sl-section{font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:1.5px;color:rgba(255,255,255,.3);padding:8px 8px 4px;overflow:hidden;white-space:nowrap}
+.sl-item{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:var(--rs);cursor:pointer;color:rgba(255,255,255,.6);font-size:12.5px;font-weight:600;margin-bottom:1px;transition:all .15s;overflow:hidden;white-space:nowrap}
+.sl-item:hover{background:rgba(255,255,255,.08);color:#fff}
+.sl-item.on{background:var(--g2);color:#fff}
+.sl-item .ic{font-size:16px;flex-shrink:0;width:22px;text-align:center}
+.sl-toggle{padding:12px 8px;border-top:1px solid rgba(255,255,255,.1);cursor:pointer;display:flex;align-items:center;justify-content:center;color:rgba(255,255,255,.4);font-size:18px;transition:color .2s}
+.sl-toggle:hover{color:#fff}
+
+/* MAIN */
+#main{flex:1;margin-left:230px;display:flex;flex-direction:column;min-height:100vh;transition:margin-left .25s}
+#main.slim{margin-left:64px}
+
+/* TOPBAR */
+.topbar{background:var(--surface);border-bottom:1px solid var(--border);height:58px;display:flex;align-items:center;padding:0 24px;gap:16px;position:sticky;top:0;z-index:100;box-shadow:var(--shadow)}
+.topbar-title{font-size:16px;font-weight:800;color:var(--txt);flex:1}
+.topbar-sub{font-size:11px;color:var(--txt3);margin-top:1px}
+.chip{padding:4px 10px;border-radius:20px;font-size:11px;font-weight:700}
+.chip-green{background:#dcf0d0;color:#1e5a14}
+.chip-blue{background:#daeef8;color:#0d4a6e}
+.chip-amber{background:#fdefd8;color:#7a4408}
+.btn{padding:7px 14px;border-radius:var(--rs);border:none;cursor:pointer;font-family:inherit;font-size:12px;font-weight:700;display:flex;align-items:center;gap:5px;transition:all .15s}
+.btn-g{background:var(--g1);color:#fff}.btn-g:hover{background:#3a6e30}
+.btn-outline{background:none;border:1.5px solid var(--border);color:var(--txt2)}.btn-outline:hover{background:var(--surface2)}
+
+/* FILTER BAR */
+.fbar{background:var(--surface);border-bottom:1px solid var(--border);padding:8px 24px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.flabel{font-size:10px;font-weight:700;color:var(--txt3);text-transform:uppercase;letter-spacing:.5px}
+.fsel{padding:5px 10px;border:1.5px solid var(--border);border-radius:var(--rs);font-family:inherit;font-size:12px;color:var(--txt);background:var(--surface);outline:none;cursor:pointer;transition:border-color .15s}
+.fsel:focus{border-color:var(--g1)}
+.freset{padding:5px 12px;border-radius:var(--rs);background:none;border:1.5px solid var(--border);font-family:inherit;font-size:11px;font-weight:700;color:var(--txt3);cursor:pointer;transition:all .15s}
+.freset:hover{border-color:var(--rose);color:var(--rose)}
+.fcount{margin-left:auto;font-size:11px;color:var(--txt3);font-weight:500}
+
+/* CONTENT */
+.content{padding:22px 24px;flex:1}
+.page{display:none}.page.on{display:block}
+
+/* KPI CARDS */
+.kgrid{display:grid;grid-template-columns:repeat(6,1fr);gap:14px;margin-bottom:22px}
+@media(max-width:1300px){.kgrid{grid-template-columns:repeat(3,1fr)}}
+@media(max-width:800px){.kgrid{grid-template-columns:repeat(2,1fr)}}
+.kcard{background:var(--surface);border-radius:var(--r);padding:18px 20px;box-shadow:var(--shadow);border:1px solid var(--border);position:relative;overflow:hidden;transition:transform .2s,box-shadow .2s;cursor:default}
+.kcard:hover{transform:translateY(-2px);box-shadow:var(--shadowMd)}
+.kcard::after{content:'';position:absolute;top:0;left:0;right:0;height:3px;background:var(--kc,var(--g2))}
+.kc-ico{width:38px;height:38px;border-radius:10px;background:var(--kbg,#edf8e0);display:flex;align-items:center;justify-content:center;font-size:20px;margin-bottom:12px}
+.kc-val{font-size:26px;font-weight:800;line-height:1;color:var(--txt)}
+.kc-lbl{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:var(--txt3);margin-top:5px}
+.kc-sub{font-size:11.5px;color:var(--txt2);margin-top:5px}
+.kbar{height:4px;background:var(--border);border-radius:2px;margin-top:9px;overflow:hidden}
+.kbar-fill{height:100%;border-radius:2px;background:var(--kc,var(--g2));transition:width 1s ease}
+
+/* CHART CARDS */
+.cgrid{display:grid;gap:16px}
+.c2{grid-template-columns:repeat(2,1fr)}
+.c3{grid-template-columns:repeat(3,1fr)}
+.c21{grid-template-columns:2fr 1fr}
+.c12{grid-template-columns:1fr 2fr}
+@media(max-width:900px){.c2,.c3,.c21,.c12{grid-template-columns:1fr}}
+.ccard{background:var(--surface);border-radius:var(--r);padding:20px;box-shadow:var(--shadow);border:1px solid var(--border);transition:box-shadow .2s}
+.ccard:hover{box-shadow:var(--shadowMd)}
+.ctitle{font-size:13px;font-weight:800;color:var(--txt);margin-bottom:3px}
+.csub{font-size:11px;color:var(--txt3)}
+.cheader{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:16px}
+.mt14{margin-top:14px}.mt20{margin-top:20px}
+
+/* TABS (inner) */
+.innertabs{display:flex;gap:2px;background:var(--surface2);border-radius:10px;padding:3px;margin-bottom:18px;width:fit-content}
+.itbtn{padding:6px 14px;border-radius:8px;border:none;cursor:pointer;font-family:inherit;font-size:12px;font-weight:700;background:none;color:var(--txt3);transition:all .15s}
+.itbtn.on{background:var(--surface);color:var(--txt);box-shadow:var(--shadow)}
+
+/* PROGRESS */
+.plist{display:flex;flex-direction:column;gap:11px}
+.pitem .ph{display:flex;justify-content:space-between;margin-bottom:4px;align-items:baseline}
+.plabel{font-size:12px;font-weight:600;color:var(--txt2);flex:1;padding-right:10px;line-height:1.35}
+.ppct{font-size:12px;font-weight:800;min-width:42px;text-align:right}
+.ptrack{height:7px;background:var(--surface2);border-radius:4px;overflow:hidden}
+.pfill{height:100%;border-radius:4px;transition:width 1.2s cubic-bezier(.4,0,.2,1)}
+.pmeta{display:flex;justify-content:space-between;margin-top:3px}
+.pmeta span{font-size:10px;color:var(--txt3)}
+
+/* TABLE */
+.twrap{overflow-x:auto;border-radius:var(--rs);border:1px solid var(--border)}
+table{width:100%;border-collapse:collapse;font-size:12px}
+thead{background:var(--surface2)}
+th{padding:9px 12px;text-align:left;font-weight:700;font-size:10.5px;text-transform:uppercase;letter-spacing:.3px;color:var(--txt3);border-bottom:1px solid var(--border);white-space:nowrap}
+td{padding:8px 12px;border-bottom:1px solid #f0f2eb;color:var(--txt)}
+tbody tr:hover{background:#fafbf7}
+tbody tr:last-child td{border:none}
+.sbadge{padding:2px 8px;border-radius:10px;font-size:10px;font-weight:700}
+.s-active{background:#d4f0d0;color:#155214}
+.s-inactive{background:#fde8e8;color:#7a1515}
+.s-wg{background:#fce8f0;color:#7a1040}
+.s-fg{background:#e8f0fc;color:#10307a}
+
+/* SEARCH */
+.tctrl{display:flex;gap:8px;margin-bottom:12px;align-items:center;flex-wrap:wrap}
+.sinput{padding:7px 12px;border:1.5px solid var(--border);border-radius:var(--rs);font-family:inherit;font-size:12px;outline:none;transition:border-color .15s;width:280px}
+.sinput:focus{border-color:var(--g1)}
+
+/* MAP */
+#leafmap{height:420px;border-radius:var(--rs);overflow:hidden;border:1px solid var(--border)}
+
+/* EDITOR */
+.editor-lock{background:#fef9ec;border:1.5px solid #f0c040;border-radius:var(--rs);padding:11px 16px;display:flex;align-items:center;gap:10px;font-size:12px;color:#6a4a08;margin-bottom:14px}
+.editor-lock.unlocked{background:#ecfbec;border-color:var(--g2);color:#1a5214}
+[contenteditable=true]{outline:none;min-width:40px}
+[contenteditable=true]:focus{background:#f5fff0;box-shadow:inset 0 0 0 1.5px var(--g2);border-radius:3px}
+.rdel,.rdup{background:none;border:none;cursor:pointer;padding:2px 5px;border-radius:4px;font-size:13px;transition:background .15s}
+.rdel{color:var(--rose)}.rdel:hover{background:#fde8e8}
+.rdup{color:var(--sky)}.rdup:hover{background:#daeef8}
+.rdel:disabled,.rdup:disabled{opacity:.3;cursor:not-allowed}
+
+/* MODAL */
+.moverlay{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:999;display:flex;align-items:center;justify-content:center;backdrop-filter:blur(4px)}
+.moverlay.hide{display:none}
+.mbox{background:var(--surface);border-radius:var(--r);padding:28px 32px;width:360px;box-shadow:var(--shadowMd)}
+.mtitle{font-size:17px;font-weight:800;margin-bottom:5px}
+.msub{font-size:12px;color:var(--txt3);margin-bottom:18px}
+.minput{width:100%;padding:10px 14px;border:1.5px solid var(--border);border-radius:var(--rs);font-family:inherit;font-size:13px;outline:none;transition:border-color .15s;margin-bottom:10px}
+.minput:focus{border-color:var(--g1)}
+.merr{font-size:11px;color:var(--rose);min-height:15px;margin-bottom:8px}
+.mactions{display:flex;gap:8px;justify-content:flex-end}
+
+::-webkit-scrollbar{width:5px;height:5px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px}
+</style>
+</head>
+<body>
+
+<!-- UNLOCK MODAL -->
+<div class="moverlay hide" id="moverlay">
+  <div class="mbox">
+    <div class="mtitle">🔒 Unlock Data Editor</div>
+    <div class="msub">Enter the administrator password to enable editing</div>
+    <input type="password" class="minput" id="mpw" placeholder="Password…">
+    <div class="merr" id="merr"></div>
+    <div class="mactions">
+      <button class="btn btn-outline" onclick="closeModal()">Cancel</button>
+      <button class="btn btn-g" onclick="tryUnlock()">Unlock</button>
+    </div>
+  </div>
+</div>
+
+<!-- SIDEBAR -->
+<div id="sidebar">
+  <div class="sl-logo">
+    <div class="sl-logo-icon">🌿</div>
+    <div class="sl-logo-text">
+      <div>BBS Initiatives</div>
+      <div>Analytics Dashboard</div>
+    </div>
+  </div>
+  <nav class="sl-nav">
+    <div class="sl-section">Overview</div>
+    <div class="sl-item on" data-page="overview"><span class="ic">📊</span><span>Executive Overview</span></div>
+    <div class="sl-section">Programs</div>
+    <div class="sl-item" data-page="kpi"><span class="ic">🎯</span><span>KPI Performance</span></div>
+    <div class="sl-item" data-page="training"><span class="ic">🎓</span><span>Training Contact</span></div>
+    <div class="sl-section">Data</div>
+    <div class="sl-item" data-page="farmer"><span class="ic">👨‍🌾</span><span>Farmer Analysis</span></div>
+    <div class="sl-item" data-page="map"><span class="ic">🗺️</span><span>Regional Map</span></div>
+    <div class="sl-section">Admin</div>
+    <div class="sl-item" data-page="editor"><span class="ic">✏️</span><span>Data Editor</span></div>
+  </nav>
+  <div class="sl-toggle" id="sltoggle" onclick="toggleSidebar()">◀</div>
+</div>
+
+<!-- MAIN -->
+<div id="main">
+  <div class="topbar">
+    <div>
+      <div class="topbar-title" id="ptitle">Executive Overview</div>
+      <div class="topbar-sub">BBS Initiatives — Q1 2026 Progress Report</div>
+    </div>
+    <span class="chip chip-blue">Q1 2026</span>
+    <span class="chip chip-green" id="topActive">1,400 Active</span>
+    <button class="btn btn-outline" onclick="exportJSON()">⬇ Export</button>
+  </div>
+
+  <!-- FILTER BAR -->
+  <div class="fbar">
+    <span class="flabel">Filters:</span>
+    <select class="fsel" id="fReg" onchange="onRegionChange()">
+      <option value="">All Subdistricts</option>
+      <option>Banding Agung</option>
+      <option>Lumbok Seminung</option>
+      <option>Mekakau Ilir</option>
+    </select>
+    <select class="fsel" id="fVil" onchange="applyFilters()">
+      <option value="">All Villages</option>
+    </select>
+    <select class="fsel" id="fGT" onchange="applyFilters()">
+      <option value="">All Group Types</option>
+      <option>Farmer Group</option>
+      <option>Woman Group</option>
+    </select>
+    <select class="fsel" id="fSt" onchange="applyFilters()">
+      <option value="">All Status</option>
+      <option>active</option>
+      <option>inactive</option>
+    </select>
+    <button class="freset" onclick="resetFilters()">✕ Reset</button>
+    <span class="fcount" id="fcount">Showing all 1,730 records</span>
+  </div>
+
+  <div class="content">
+
+    <!-- PAGE: OVERVIEW -->
+    <div class="page on" id="page-overview">
+      <div class="kgrid" id="kcards">
+        <div class="kcard" style="--kc:#7ab648;--kbg:#eef8e0">
+          <div class="kc-ico">👨‍🌾</div>
+          <div class="kc-val" id="kv-total">1,730</div>
+          <div class="kc-lbl">Total Farmers</div>
+          <div class="kc-sub">Registered in org. database</div>
+        </div>
+        <div class="kcard" style="--kc:#4a8c3f;--kbg:#e6f5e0">
+          <div class="kc-ico">✅</div>
+          <div class="kc-val" id="kv-act">1,400</div>
+          <div class="kc-lbl">Active Farmers</div>
+          <div class="kc-sub" id="kv-inact-sub">330 inactive</div>
+          <div class="kbar"><div class="kbar-fill" id="kbar-act" style="width:80.9%"></div></div>
+        </div>
+        <div class="kcard" style="--kc:#d4832a;--kbg:#fdf1e0">
+          <div class="kc-ico">🏘️</div>
+          <div class="kc-val" id="kv-grp">90</div>
+          <div class="kc-lbl">Farmer Groups</div>
+          <div class="kc-sub" id="kv-grp-sub">65 Farmer + 25 Women</div>
+        </div>
+        <div class="kcard" style="--kc:#3a8db5;--kbg:#e0f1f8">
+          <div class="kc-ico">🏠</div>
+          <div class="kc-val" id="kv-hh">992</div>
+          <div class="kc-lbl">Households</div>
+          <div class="kc-sub">3 subdistricts, 10 villages</div>
+        </div>
+        <div class="kcard" style="--kc:#7854a8;--kbg:#ede8f8">
+          <div class="kc-ico">🌾</div>
+          <div class="kc-val" id="kv-land">1,380</div>
+          <div class="kc-lbl">Land (Ha)</div>
+          <div class="kc-sub">1,380.36 Ha total coverage</div>
+        </div>
+        <div class="kcard" style="--kc:#c2474a;--kbg:#fde8e8">
+          <div class="kc-ico">♀</div>
+          <div class="kc-val" id="kv-fem">585</div>
+          <div class="kc-lbl">Female Farmers</div>
+          <div class="kc-sub" id="kv-fem-sub">33.8% of total</div>
+          <div class="kbar"><div class="kbar-fill" id="kbar-fem" style="width:33.8%;background:var(--rose)"></div></div>
+        </div>
+      </div>
+
+      <div class="cgrid c21">
+        <div class="ccard">
+          <div class="cheader"><div><div class="ctitle">Farmer Distribution by Region</div><div class="csub">Active vs Inactive by subdistrict</div></div></div>
+          <div id="ch-region" style="height:260px"></div>
+        </div>
+        <div class="ccard">
+          <div class="cheader"><div><div class="ctitle">Gender Distribution</div><div class="csub">Male vs Female breakdown</div></div></div>
+          <div id="ch-gender" style="height:260px"></div>
+        </div>
+      </div>
+
+      <div class="cgrid c3 mt14">
+        <div class="ccard">
+          <div class="cheader"><div><div class="ctitle">Group Type</div></div></div>
+          <div id="ch-gtype" style="height:220px"></div>
+        </div>
+        <div class="ccard">
+          <div class="cheader"><div><div class="ctitle">Active vs Inactive</div></div></div>
+          <div id="ch-status" style="height:220px"></div>
+        </div>
+        <div class="ccard">
+          <div class="cheader"><div><div class="ctitle">Land & HH by Region</div></div></div>
+          <div id="ch-landHH" style="height:220px"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- PAGE: KPI -->
+    <div class="page" id="page-kpi">
+      <div class="innertabs">
+        <button class="itbtn on" onclick="showInner('kpi','cons',this)">🌿 Conservation</button>
+        <button class="itbtn" onclick="showInner('kpi','live',this)">💼 Alt. Livelihoods</button>
+        <button class="itbtn" onclick="showInner('kpi','forg',this)">👥 Farmer Orgs</button>
+        <button class="itbtn" onclick="showInner('kpi','all',this)">📋 All KPIs</button>
+      </div>
+
+      <div id="kpi-cons" class="kpi-inner">
+        <div class="kgrid" style="grid-template-columns:repeat(3,1fr);margin-bottom:18px">
+          <div class="kcard" style="--kc:#4a8c3f;--kbg:#e6f5e0"><div class="kc-ico">📝</div><div class="kc-val">10/10</div><div class="kc-lbl">Conservation Agreements</div><div class="kbar"><div class="kbar-fill" style="width:100%"></div></div></div>
+          <div class="kcard" style="--kc:#7ab648;--kbg:#eef8e0"><div class="kc-ico">🌳</div><div class="kc-val">177 ha</div><div class="kc-lbl">Land Restored</div><div class="kc-sub">Target: 50 ha — 354%</div><div class="kbar"><div class="kbar-fill" style="width:100%"></div></div></div>
+          <div class="kcard" style="--kc:#d4832a;--kbg:#fdf1e0"><div class="kc-ico">🐝</div><div class="kc-val">72/120</div><div class="kc-lbl">Beekeeping Farmers</div><div class="kc-sub">60% achieved</div><div class="kbar"><div class="kbar-fill" style="width:60%;background:var(--amber)"></div></div></div>
+        </div>
+        <div class="cgrid c2">
+          <div class="ccard"><div class="cheader"><div class="ctitle">Conservation KPI — Achievement %</div></div><div id="ch-cons-bar" style="height:300px"></div></div>
+          <div class="ccard"><div class="cheader"><div class="ctitle">Progress vs Target</div></div><div class="plist" id="pl-cons" style="max-height:300px;overflow-y:auto"></div></div>
+        </div>
+      </div>
+
+      <div id="kpi-live" class="kpi-inner" style="display:none">
+        <div class="kgrid" style="grid-template-columns:repeat(3,1fr);margin-bottom:18px">
+          <div class="kcard" style="--kc:#7ab648;--kbg:#eef8e0"><div class="kc-ico">🌿</div><div class="kc-val">1,019</div><div class="kc-lbl">Analog Forestry Farms</div><div class="kc-sub">Target 1,000 — 102%</div><div class="kbar"><div class="kbar-fill" style="width:100%"></div></div></div>
+          <div class="kcard" style="--kc:#c2474a;--kbg:#fde8e8"><div class="kc-ico">🍄</div><div class="kc-val">349/400</div><div class="kc-lbl">Mushroom Farmers</div><div class="kc-sub">87.3% achieved</div><div class="kbar"><div class="kbar-fill" style="width:87%;background:var(--rose)"></div></div></div>
+          <div class="kcard" style="--kc:#3a8db5;--kbg:#e0f1f8"><div class="kc-ico">🥬</div><div class="kc-val">121/200</div><div class="kc-lbl">Home-Garden Women</div><div class="kc-sub">60.5% achieved</div><div class="kbar"><div class="kbar-fill" style="width:60.5%;background:var(--sky)"></div></div></div>
+        </div>
+        <div class="cgrid c2">
+          <div class="ccard"><div class="cheader"><div class="ctitle">Alternative Livelihoods — Achievement %</div></div><div id="ch-live-bar" style="height:380px"></div></div>
+          <div class="ccard"><div class="cheader"><div class="ctitle">Progress vs Target</div></div><div class="plist" id="pl-live" style="max-height:380px;overflow-y:auto"></div></div>
+        </div>
+      </div>
+
+      <div id="kpi-forg" class="kpi-inner" style="display:none">
+        <div class="kgrid" style="grid-template-columns:repeat(3,1fr);margin-bottom:18px">
+          <div class="kcard" style="--kc:#4a8c3f;--kbg:#e6f5e0"><div class="kc-ico">👥</div><div class="kc-val">50/40</div><div class="kc-lbl">Farmer Groups</div><div class="kc-sub">125% achieved</div><div class="kbar"><div class="kbar-fill" style="width:100%"></div></div></div>
+          <div class="kcard" style="--kc:#7854a8;--kbg:#ede8f8"><div class="kc-ico">♀</div><div class="kc-val">25/25</div><div class="kc-lbl">Woman Groups</div><div class="kc-sub">100% achieved</div><div class="kbar"><div class="kbar-fill" style="width:100%"></div></div></div>
+          <div class="kcard" style="--kc:#d4832a;--kbg:#fdf1e0"><div class="kc-ico">💰</div><div class="kc-val">6/5</div><div class="kc-lbl">Savings Cooperatives</div><div class="kc-sub">120% achieved</div><div class="kbar"><div class="kbar-fill" style="width:100%"></div></div></div>
+        </div>
+        <div class="cgrid c2">
+          <div class="ccard"><div class="cheader"><div class="ctitle">Farmer Organizations — Achievement %</div></div><div id="ch-forg-bar" style="height:300px"></div></div>
+          <div class="ccard"><div class="cheader"><div class="ctitle">Progress vs Target</div></div><div class="plist" id="pl-forg" style="max-height:300px;overflow-y:auto"></div></div>
+        </div>
+      </div>
+
+      <div id="kpi-all" class="kpi-inner" style="display:none">
+        <div class="cgrid c2">
+          <div class="ccard"><div class="cheader"><div class="ctitle">Average Achievement by Outcome Area</div></div><div id="ch-kpi-radar" style="height:300px"></div></div>
+          <div class="ccard"><div class="cheader"><div class="ctitle">All KPIs — Achievement % (sorted)</div></div><div id="ch-kpi-all" style="height:300px"></div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- PAGE: TRAINING -->
+    <div class="page" id="page-training">
+      <div class="kgrid" style="grid-template-columns:repeat(4,1fr);margin-bottom:18px">
+        <div class="kcard" style="--kc:#3a8db5;--kbg:#e0f1f8"><div class="kc-ico">🎓</div><div class="kc-val" id="kv-sess">50</div><div class="kc-lbl">Training Sessions</div><div class="kc-sub">April 2026</div></div>
+        <div class="kcard" style="--kc:#7ab648;--kbg:#eef8e0"><div class="kc-ico">👥</div><div class="kc-val" id="kv-pax">507</div><div class="kc-lbl">Total Participants</div><div class="kc-sub">All sessions combined</div></div>
+        <div class="kcard" style="--kc:#7854a8;--kbg:#ede8f8"><div class="kc-ico">📋</div><div class="kc-val" id="kv-topics">8</div><div class="kc-lbl">Training Topics</div><div class="kc-sub">Across 3 components</div></div>
+        <div class="kcard" style="--kc:#d4832a;--kbg:#fdf1e0"><div class="kc-ico">🏫</div><div class="kc-val" id="kv-fgr">30</div><div class="kc-lbl">FGs Reached</div><div class="kc-sub">Unique farmer groups</div></div>
+      </div>
+      <div class="cgrid c2">
+        <div class="ccard"><div class="cheader"><div><div class="ctitle">Sessions by KPI Component</div><div class="csub">Training program areas</div></div></div><div id="ch-tr-comp" style="height:250px"></div></div>
+        <div class="ccard"><div class="cheader"><div><div class="ctitle">Participants by Subdistrict</div></div></div><div id="ch-tr-reg" style="height:250px"></div></div>
+      </div>
+      <div class="cgrid c2 mt14">
+        <div class="ccard"><div class="cheader"><div><div class="ctitle">Sessions by Main Topic</div></div></div><div id="ch-tr-topic" style="height:240px"></div></div>
+        <div class="ccard"><div class="cheader"><div><div class="ctitle">Timeline — Sessions per Day</div><div class="csub">April 2026</div></div></div><div id="ch-tr-date" style="height:240px"></div></div>
+      </div>
+      <div class="ccard mt14">
+        <div class="cheader"><div class="ctitle">Training Contact Log</div><span class="chip chip-blue" id="tr-chip">50 sessions</span></div>
+        <div class="tctrl">
+          <input class="sinput" placeholder="Search groups, topics, subdistricts…" oninput="searchTrain(this.value)">
+        </div>
+        <div class="twrap" style="max-height:360px;overflow-y:auto">
+          <table><thead><tr><th>FFS-ID</th><th>Date</th><th>FG ID</th><th>Group</th><th>Subdistrict</th><th>Component</th><th>Sub-Component</th><th>Topic</th><th>♂</th><th>♀</th><th>Total</th></tr></thead>
+          <tbody id="tr-tbody"></tbody></table>
+        </div>
+      </div>
+    </div>
+
+    <!-- PAGE: FARMER -->
+    <div class="page" id="page-farmer">
+      <div class="cgrid c2">
+        <div class="ccard"><div class="cheader"><div><div class="ctitle">Top 20 Groups by Registered Farmers</div></div></div><div id="ch-fg-top" style="height:400px"></div></div>
+        <div class="ccard"><div class="cheader"><div><div class="ctitle">Active vs Inactive by Subdistrict</div></div></div><div id="ch-fg-status" style="height:400px"></div></div>
+      </div>
+      <div class="ccard mt14">
+        <div class="cheader"><div class="ctitle">Farmer Organization Detail</div><span class="chip chip-green" id="org-chip">90 groups</span></div>
+        <div class="tctrl">
+          <input class="sinput" placeholder="Search groups, regions, villages…" oninput="searchOrg(this.value)">
+          <select class="fsel" onchange="filterOrgByType(this.value)"><option value="">All Types</option><option>Farmer Group</option><option>Woman Group</option></select>
+        </div>
+        <div class="twrap" style="max-height:420px;overflow-y:auto">
+          <table><thead><tr><th>Group ID</th><th>Group Name</th><th>Type</th><th>Subdistrict</th><th>Village</th><th>Status</th><th>Male</th><th>Female</th><th>Registered</th><th>Inactive</th><th>Active</th></tr></thead>
+          <tbody id="org-tbody"></tbody></table>
+        </div>
+      </div>
+    </div>
+
+    <!-- PAGE: MAP -->
+    <div class="page" id="page-map">
+      <div class="cgrid c12">
+        <div class="ccard">
+          <div class="cheader"><div class="ctitle">Region Summary</div></div>
+          <div id="ch-map-pie" style="height:200px"></div>
+          <div class="plist mt14" id="map-stats"></div>
+        </div>
+        <div class="ccard">
+          <div class="cheader"><div><div class="ctitle">Distribution Map — OKU Selatan, South Sumatra</div><div class="csub">Click circles to filter dashboard</div></div></div>
+          <div id="leafmap"></div>
+        </div>
+      </div>
+      <div class="cgrid c3 mt14">
+        <div class="ccard"><div class="cheader"><div class="ctitle">Banding Agung — Villages</div></div><div id="ch-vil-ba" style="height:200px"></div></div>
+        <div class="ccard"><div class="cheader"><div class="ctitle">Lumbok Seminung — Villages</div></div><div id="ch-vil-ls" style="height:200px"></div></div>
+        <div class="ccard"><div class="cheader"><div class="ctitle">Mekakau Ilir — Villages</div></div><div id="ch-vil-mi" style="height:200px"></div></div>
+      </div>
+    </div>
+
+    <!-- PAGE: EDITOR -->
+    <div class="page" id="page-editor">
+      <div class="editor-lock" id="ed-lock">
+        🔒 <strong>Editing locked.</strong> Click to unlock and enable inline editing, add/delete rows.
+        <button class="btn btn-g" style="margin-left:auto;padding:6px 12px;font-size:11px" onclick="openModal()">Unlock Editor</button>
+      </div>
+      <div class="innertabs">
+        <button class="itbtn on" onclick="showInner('ed','ed-org',this)">Farmer Groups</button>
+        <button class="itbtn" onclick="showInner('ed','ed-train',this)">Training Contact</button>
+        <button class="itbtn" onclick="showInner('ed','ed-kpi',this)">KPI Data</button>
+      </div>
+
+      <div id="ed-ed-org">
+        <div class="tctrl">
+          <input class="sinput" placeholder="Search…" oninput="searchED('org-ed-tbody',this.value)">
+          <button class="btn btn-g" id="btn-add-org" onclick="addOrgRow()" disabled style="padding:6px 12px;font-size:11px">+ Add Row</button>
+          <span style="margin-left:auto;font-size:11px;color:var(--txt3)" id="org-ed-count">89 groups</span>
+        </div>
+        <div class="twrap" style="max-height:500px;overflow-y:auto">
+          <table><thead><tr><th>Group ID</th><th>Group Name</th><th>Type</th><th>Subdistrict</th><th>Village</th><th>Status</th><th>Male</th><th>Female</th><th>Registered</th><th>Active</th><th>Actions</th></tr></thead>
+          <tbody id="org-ed-tbody"></tbody></table>
+        </div>
+      </div>
+
+      <div id="ed-ed-train" style="display:none">
+        <div class="tctrl">
+          <input class="sinput" placeholder="Search…" oninput="searchED('train-ed-tbody',this.value)">
+          <button class="btn btn-g" id="btn-add-train" onclick="addTrainRow()" disabled style="padding:6px 12px;font-size:11px">+ Add Row</button>
+          <span style="margin-left:auto;font-size:11px;color:var(--txt3)" id="train-ed-count">50 sessions</span>
+        </div>
+        <div class="twrap" style="max-height:500px;overflow-y:auto">
+          <table><thead><tr><th>FFS-ID</th><th>Date</th><th>FG ID</th><th>Group</th><th>Subdistrict</th><th>Component</th><th>Sub-Component</th><th>Topic</th><th>Male</th><th>Female</th><th>Total</th><th>Actions</th></tr></thead>
+          <tbody id="train-ed-tbody"></tbody></table>
+        </div>
+      </div>
+
+      <div id="ed-ed-kpi" style="display:none">
+        <div class="tctrl">
+          <input class="sinput" placeholder="Search…" oninput="searchED('kpi-ed-tbody',this.value)">
+          <button class="btn btn-g" id="btn-add-kpi" onclick="addKPIRow()" disabled style="padding:6px 12px;font-size:11px">+ Add Row</button>
+          <span style="margin-left:auto;font-size:11px;color:var(--txt3)">37 indicators</span>
+        </div>
+        <div class="twrap" style="max-height:500px;overflow-y:auto">
+          <table><thead><tr><th>Outcome</th><th>Output</th><th>Indicator</th><th>Target</th><th>Progress</th><th>Achievement %</th><th>Actions</th></tr></thead>
+          <tbody id="kpi-ed-tbody"></tbody></table>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+// ==============================================================
+// DATA
+// ==============================================================
+const ORG = [
+  {id:'BAG-2011',name:'KWT Mawar',type:'Woman Group',sub:'Banding Agung',village:'Karang Indah',status:'active',male:0,female:31,registered:31,inactive:0,active:31},
+  {id:'BAG-2010',name:'KWT Waybong',type:'Woman Group',sub:'Banding Agung',village:'Karang Indah',status:'active',male:0,female:33,registered:33,inactive:16,active:17},
+  {id:'BAG-2014',name:'Margo Sari',type:'Farmer Group',sub:'Banding Agung',village:'Karang Indah',status:'active',male:14,female:2,registered:16,inactive:2,active:14},
+  {id:'BAG-2086',name:'Panca Usaha',type:'Farmer Group',sub:'Banding Agung',village:'Karang Indah',status:'active',male:20,female:0,registered:20,inactive:7,active:13},
+  {id:'BAG-2012',name:'Panca Usaha Muda',type:'Farmer Group',sub:'Banding Agung',village:'Karang Indah',status:'active',male:25,female:0,registered:25,inactive:8,active:17},
+  {id:'BAG-2085',name:'Sinar Tani KI',type:'Farmer Group',sub:'Banding Agung',village:'Karang Indah',status:'active',male:22,female:0,registered:22,inactive:1,active:21},
+  {id:'BAG-2013',name:'Suka Maju KI',type:'Farmer Group',sub:'Banding Agung',village:'Karang Indah',status:'active',male:26,female:0,registered:26,inactive:1,active:25},
+  {id:'BAG-2084',name:'Arumani',type:'Farmer Group',sub:'Banding Agung',village:'Sumber Makmur',status:'active',male:18,female:0,registered:18,inactive:1,active:17},
+  {id:'BAG-2017',name:'KWT Anggrek',type:'Woman Group',sub:'Banding Agung',village:'Sumber Makmur',status:'active',male:0,female:42,registered:42,inactive:3,active:39},
+  {id:'BAG-2081',name:'KWT Mekar Sari',type:'Woman Group',sub:'Banding Agung',village:'Sumber Makmur',status:'active',male:0,female:45,registered:45,inactive:0,active:45},
+  {id:'BAG-2082',name:'Mekar Tani',type:'Farmer Group',sub:'Banding Agung',village:'Sumber Makmur',status:'active',male:31,female:1,registered:32,inactive:0,active:32},
+  {id:'BAG-2083',name:'Panca Usaha SM',type:'Farmer Group',sub:'Banding Agung',village:'Sumber Makmur',status:'active',male:19,female:0,registered:19,inactive:0,active:19},
+  {id:'BAG-2096',name:'Tani Maju/Sumber Rezeki',type:'Farmer Group',sub:'Banding Agung',village:'Sumber Makmur',status:'active',male:13,female:1,registered:14,inactive:0,active:14},
+  {id:'BAG-2094',name:'Dusun 6',type:'Farmer Group',sub:'Banding Agung',village:'Tanjung Agung',status:'active',male:14,female:0,registered:14,inactive:0,active:14},
+  {id:'BAG-2090',name:'Harapan Jaya',type:'Farmer Group',sub:'Banding Agung',village:'Tanjung Agung',status:'active',male:24,female:0,registered:24,inactive:0,active:24},
+  {id:'BAG-2087',name:'KWT Markisa',type:'Woman Group',sub:'Banding Agung',village:'Tanjung Agung',status:'active',male:0,female:51,registered:51,inactive:0,active:51},
+  {id:'BAG-2088',name:'KWT Melati',type:'Woman Group',sub:'Banding Agung',village:'Tanjung Agung',status:'active',male:0,female:45,registered:45,inactive:0,active:45},
+  {id:'BAG-2091',name:'Sepakat',type:'Farmer Group',sub:'Banding Agung',village:'Tanjung Agung',status:'active',male:25,female:0,registered:25,inactive:1,active:24},
+  {id:'BAG-2092',name:'Setia Kawan',type:'Farmer Group',sub:'Banding Agung',village:'Tanjung Agung',status:'active',male:25,female:0,registered:25,inactive:2,active:23},
+  {id:'BAG-2095',name:'KWT Pantai Jaya',type:'Woman Group',sub:'Banding Agung',village:'Tanjung Agung',status:'active',male:0,female:24,registered:24,inactive:0,active:24},
+  {id:'BAG-2093',name:'KWT Pandan Wangi',type:'Woman Group',sub:'Banding Agung',village:'Tanjung Agung',status:'active',male:0,female:5,registered:5,inactive:0,active:5},
+  {id:'BAG-2097',name:'Mekar Sari BA',type:'Farmer Group',sub:'Banding Agung',village:'Sumber Makmur',status:'active',male:8,female:0,registered:8,inactive:0,active:8},
+  {id:'LSG-3003',name:'Air Ringkih',type:'Farmer Group',sub:'Lumbok Seminung',village:'Ujung Rembun',status:'inactive',male:8,female:10,registered:18,inactive:18,active:0},
+  {id:'LSG-2096',name:'KWT Herbal Makmur',type:'Woman Group',sub:'Lumbok Seminung',village:'Ujung Rembun',status:'active',male:0,female:19,registered:19,inactive:0,active:19},
+  {id:'LSG-2088',name:'KWT Makmur Jaya',type:'Woman Group',sub:'Lumbok Seminung',village:'Ujung Rembun',status:'active',male:0,female:8,registered:8,inactive:0,active:8},
+  {id:'LSG-2094',name:'KWT Sidomulyo',type:'Woman Group',sub:'Lumbok Seminung',village:'Ujung Rembun',status:'active',male:0,female:13,registered:13,inactive:0,active:13},
+  {id:'LSG-2095',name:'KWT Sebimbing Seandanan',type:'Woman Group',sub:'Lumbok Seminung',village:'Ujung Rembun',status:'active',male:0,female:21,registered:21,inactive:0,active:21},
+  {id:'LSG-2086',name:'Maju Jaya LS',type:'Farmer Group',sub:'Lumbok Seminung',village:'Ujung Rembun',status:'active',male:26,female:0,registered:26,inactive:14,active:14},
+  {id:'LSG-3000',name:'Makmur Tani',type:'Farmer Group',sub:'Lumbok Seminung',village:'Ujung Rembun',status:'active',male:8,female:0,registered:8,inactive:4,active:4},
+  {id:'LSG-3004',name:'Marga Jaya',type:'Farmer Group',sub:'Lumbok Seminung',village:'Ujung Rembun',status:'inactive',male:2,female:10,registered:12,inactive:12,active:0},
+  {id:'LSG-2089',name:'Muda Berkarya',type:'Farmer Group',sub:'Lumbok Seminung',village:'Ujung Rembun',status:'active',male:11,female:0,registered:11,inactive:2,active:9},
+  {id:'LSG-2087',name:'Payung Jurai',type:'Farmer Group',sub:'Lumbok Seminung',village:'Ujung Rembun',status:'active',male:16,female:0,registered:16,inactive:3,active:13},
+  {id:'LSG-2085',name:'Sumber Rezeki LS',type:'Farmer Group',sub:'Lumbok Seminung',village:'Ujung Rembun',status:'active',male:33,female:0,registered:33,inactive:9,active:24},
+  {id:'LSG-3002',name:'Talang Jawa',type:'Farmer Group',sub:'Lumbok Seminung',village:'Ujung Rembun',status:'inactive',male:2,female:13,registered:15,inactive:15,active:0},
+  {id:'LSG-3004b',name:'KWT Way Limau',type:'Woman Group',sub:'Lumbok Seminung',village:'Ujung Rembun',status:'inactive',male:0,female:8,registered:8,inactive:8,active:0},
+  {id:'LSG-3001',name:'KT Maju Jaya',type:'Farmer Group',sub:'Lumbok Seminung',village:'Pancur Mas',status:'inactive',male:25,female:0,registered:25,inactive:25,active:0},
+  {id:'LSG-3012',name:'KWT Maju Bersama',type:'Woman Group',sub:'Lumbok Seminung',village:'Pancur Mas',status:'active',male:0,female:10,registered:10,inactive:0,active:10},
+  {id:'LSG-2097',name:'Maju Lancar',type:'Farmer Group',sub:'Lumbok Seminung',village:'Pancur Mas',status:'active',male:41,female:0,registered:41,inactive:11,active:30},
+  {id:'LSG-3005',name:'Mekar Jaya LS',type:'Farmer Group',sub:'Lumbok Seminung',village:'Pancur Mas',status:'inactive',male:17,female:0,registered:17,inactive:16,active:1},
+  {id:'LSG-3006',name:'Sidoarjo',type:'Farmer Group',sub:'Lumbok Seminung',village:'Pancur Mas',status:'inactive',male:8,female:0,registered:8,inactive:8,active:0},
+  {id:'LSG-2098',name:'Bhakti Alam',type:'Farmer Group',sub:'Lumbok Seminung',village:'Tawan Suka Mulya',status:'active',male:27,female:0,registered:27,inactive:10,active:17},
+  {id:'LSG-2099',name:'Kilu Andan',type:'Farmer Group',sub:'Lumbok Seminung',village:'Tawan Suka Mulya',status:'active',male:15,female:2,registered:17,inactive:6,active:11},
+  {id:'LSG-2093',name:'KWT Beguai Jejama',type:'Woman Group',sub:'Lumbok Seminung',village:'Tawan Suka Mulya',status:'active',male:0,female:17,registered:17,inactive:0,active:17},
+  {id:'LSG-2092',name:'KWT Sei Betik',type:'Woman Group',sub:'Lumbok Seminung',village:'Tawan Suka Mulya',status:'active',male:0,female:11,registered:11,inactive:0,active:11},
+  {id:'LSG-3002b',name:'KWT Berkah Jaya Lestari',type:'Woman Group',sub:'Lumbok Seminung',village:'Tawan Suka Mulya',status:'active',male:0,female:18,registered:18,inactive:0,active:18},
+  {id:'LSG-2091',name:'Sido Makmur LS',type:'Farmer Group',sub:'Lumbok Seminung',village:'Tawan Suka Mulya',status:'active',male:20,female:0,registered:20,inactive:17,active:3},
+  {id:'LSG-3010',name:'Suka Jaya',type:'Farmer Group',sub:'Lumbok Seminung',village:'Tawan Suka Mulya',status:'inactive',male:5,female:4,registered:9,inactive:9,active:0},
+  {id:'LSG-3011',name:'Suka Makmur TSM',type:'Farmer Group',sub:'Lumbok Seminung',village:'Tawan Suka Mulya',status:'inactive',male:18,female:4,registered:22,inactive:22,active:0},
+  {id:'LSG-3009',name:'Suka Mulya',type:'Farmer Group',sub:'Lumbok Seminung',village:'Tawan Suka Mulya',status:'inactive',male:13,female:8,registered:21,inactive:21,active:0},
+  {id:'LSG-3008',name:'Tawan',type:'Farmer Group',sub:'Lumbok Seminung',village:'Tawan Suka Mulya',status:'inactive',male:27,female:8,registered:35,inactive:35,active:0},
+  {id:'LSG-2090',name:'Way Jelatang',type:'Farmer Group',sub:'Lumbok Seminung',village:'Tawan Suka Mulya',status:'active',male:25,female:1,registered:26,inactive:14,active:12},
+  {id:'LSG-3007',name:'Way Kenihai',type:'Farmer Group',sub:'Lumbok Seminung',village:'Tawan Suka Mulya',status:'inactive',male:10,female:2,registered:12,inactive:11,active:1},
+  {id:'LSG-3013',name:'Sunda Empire',type:'Farmer Group',sub:'Lumbok Seminung',village:'Pancur Mas',status:'active',male:7,female:0,registered:7,inactive:0,active:7},
+  {id:'MI-3013',name:'Sepakat Jaya MI',type:'Farmer Group',sub:'Mekakau Ilir',village:'Bunut',status:'active',male:17,female:0,registered:17,inactive:0,active:17},
+  {id:'MI-3014',name:'Maju Jaya II',type:'Farmer Group',sub:'Mekakau Ilir',village:'Bunut',status:'active',male:15,female:0,registered:15,inactive:0,active:15},
+  {id:'MI-3015',name:'Pagar Batu',type:'Farmer Group',sub:'Mekakau Ilir',village:'Bunut',status:'active',male:15,female:0,registered:15,inactive:0,active:15},
+  {id:'MI-3017',name:'Bunut Dalam',type:'Farmer Group',sub:'Mekakau Ilir',village:'Bunut',status:'active',male:9,female:0,registered:9,inactive:0,active:9},
+  {id:'MI-3018',name:'KWT Puncak Serumpun',type:'Woman Group',sub:'Mekakau Ilir',village:'Bunut',status:'active',male:0,female:13,registered:13,inactive:0,active:13},
+  {id:'MI-3019',name:'KWT Kamboja',type:'Woman Group',sub:'Mekakau Ilir',village:'Bunut',status:'active',male:0,female:11,registered:11,inactive:0,active:11},
+  {id:'MI-3020',name:'KWT Anggrek II',type:'Woman Group',sub:'Mekakau Ilir',village:'Bunut',status:'active',male:0,female:10,registered:10,inactive:0,active:10},
+  {id:'MI-3023',name:'KWT Cempaka',type:'Woman Group',sub:'Mekakau Ilir',village:'Air Baru',status:'active',male:0,female:20,registered:20,inactive:0,active:20},
+  {id:'MI-3022',name:'Karya Alam Mekar',type:'Farmer Group',sub:'Mekakau Ilir',village:'Air Baru',status:'active',male:20,female:0,registered:20,inactive:0,active:20},
+  {id:'MI-3026',name:'Suka Makmur MI',type:'Farmer Group',sub:'Mekakau Ilir',village:'Air Baru',status:'active',male:14,female:1,registered:15,inactive:0,active:15},
+  {id:'MI-3027',name:'Permata Hijau',type:'Farmer Group',sub:'Mekakau Ilir',village:'Air Baru',status:'active',male:9,female:0,registered:9,inactive:0,active:9},
+  {id:'MI-3025',name:'KWT Sinar Marga',type:'Woman Group',sub:'Mekakau Ilir',village:'Sinar Marga',status:'active',male:0,female:13,registered:13,inactive:0,active:13},
+  {id:'MI-3024',name:'Pahit Lidah',type:'Farmer Group',sub:'Mekakau Ilir',village:'Sinar Marga',status:'active',male:19,female:0,registered:19,inactive:0,active:19},
+  {id:'MI-3021',name:'Serunting',type:'Farmer Group',sub:'Mekakau Ilir',village:'Sinar Marga',status:'active',male:11,female:1,registered:12,inactive:0,active:12},
+  {id:'MI-3035',name:'Sinar Tani MI',type:'Farmer Group',sub:'Mekakau Ilir',village:'Sinar Marga',status:'active',male:26,female:0,registered:26,inactive:0,active:26},
+  {id:'MI-3028',name:'Serasan',type:'Farmer Group',sub:'Mekakau Ilir',village:'Galang Tinggi',status:'active',male:12,female:0,registered:12,inactive:0,active:12},
+  {id:'MI-3029',name:'Rencong Jaya',type:'Farmer Group',sub:'Mekakau Ilir',village:'Galang Tinggi',status:'active',male:47,female:0,registered:47,inactive:0,active:47},
+  {id:'MI-3030',name:'Karya Mandiri',type:'Farmer Group',sub:'Mekakau Ilir',village:'Galang Tinggi',status:'active',male:29,female:0,registered:29,inactive:0,active:29},
+  {id:'MI-3032',name:'KTH Segitiga',type:'Farmer Group',sub:'Mekakau Ilir',village:'Galang Tinggi',status:'active',male:32,female:0,registered:32,inactive:0,active:32},
+  {id:'MI-3034',name:'KWT Matang Panjang',type:'Woman Group',sub:'Mekakau Ilir',village:'Galang Tinggi',status:'active',male:0,female:9,registered:9,inactive:0,active:9},
+  {id:'MI-3037',name:'KTH Bukit Barisan II',type:'Farmer Group',sub:'Mekakau Ilir',village:'Air Baru',status:'active',male:15,female:0,registered:15,inactive:0,active:15},
+  {id:'MI-3036',name:'KTH Tebing Naning',type:'Farmer Group',sub:'Mekakau Ilir',village:'Galang Tinggi',status:'active',male:20,female:1,registered:21,inactive:0,active:21},
+  {id:'MI-3033',name:'Bersama',type:'Farmer Group',sub:'Mekakau Ilir',village:'Galang Tinggi',status:'active',male:15,female:0,registered:15,inactive:0,active:15},
+  {id:'MI-3038',name:'Cipta Karya',type:'Farmer Group',sub:'Mekakau Ilir',village:'Galang Tinggi',status:'active',male:14,female:0,registered:14,inactive:0,active:14},
+  {id:'MI-3039',name:'Perupuk Jaya',type:'Farmer Group',sub:'Mekakau Ilir',village:'Galang Tinggi',status:'active',male:38,female:0,registered:38,inactive:0,active:38},
+  {id:'MI-3040',name:'Maju Jaya III',type:'Farmer Group',sub:'Mekakau Ilir',village:'Galang Tinggi',status:'active',male:9,female:0,registered:9,inactive:0,active:9},
+  {id:'MI-3041',name:'Cinta Damai',type:'Farmer Group',sub:'Mekakau Ilir',village:'Galang Tinggi',status:'active',male:10,female:0,registered:10,inactive:0,active:10},
+  {id:'MI-3042',name:'Semaye Jaya',type:'Farmer Group',sub:'Mekakau Ilir',village:'Sinar Marga',status:'active',male:20,female:2,registered:22,inactive:0,active:22},
+  {id:'MI-3043',name:'Suka Maju MI',type:'Farmer Group',sub:'Mekakau Ilir',village:'Air Baru',status:'active',male:24,female:0,registered:24,inactive:0,active:24},
+  {id:'MI-3044',name:'KWT Danau Negul',type:'Woman Group',sub:'Mekakau Ilir',village:'Sinar Marga',status:'active',male:0,female:12,registered:12,inactive:0,active:12},
+  {id:'MI-3045',name:'Pematang Panjang',type:'Farmer Group',sub:'Mekakau Ilir',village:'Galang Tinggi',status:'active',male:22,female:3,registered:25,inactive:0,active:25},
+  {id:'MI-3046',name:'Sejurai',type:'Farmer Group',sub:'Mekakau Ilir',village:'Galang Tinggi',status:'active',male:13,female:0,registered:13,inactive:0,active:13},
+  {id:'MI-3047',name:'KWT Bukit Barisan',type:'Woman Group',sub:'Mekakau Ilir',village:'Air Baru',status:'active',male:0,female:11,registered:11,inactive:0,active:11},
+  {id:'MI-3048',name:'KWT Bidara',type:'Woman Group',sub:'Mekakau Ilir',village:'Air Baru',status:'active',male:0,female:11,registered:11,inactive:0,active:11},
+  {id:'MI-3049',name:'Serengit Jaya',type:'Farmer Group',sub:'Mekakau Ilir',village:'Air Baru',status:'active',male:12,female:0,registered:12,inactive:0,active:12}
+];
+
+const TRAINING = [
+  {id:3012,date:'09 Apr 2026',fgId:'BAG-2090',group:'Harapan Jaya',sub:'Banding Agung',comp:'Family Business',sc:'Good Agricultural Practices',topic:'Fertilizer',male:7,female:0,total:7},
+  {id:3013,date:'09 Apr 2026',fgId:'BAG-2090',group:'Harapan Jaya',sub:'Banding Agung',comp:'Climate',sc:'Analog Forestry',topic:'Analog Forestry Implementation',male:7,female:0,total:7},
+  {id:3014,date:'09 Apr 2026',fgId:'MI-3026',group:'Suka Makmur MI',sub:'Mekakau Ilir',comp:'Family Business',sc:'Good Agricultural Practices',topic:'Pruning',male:18,female:0,total:18},
+  {id:3015,date:'09 Apr 2026',fgId:'MI-3026',group:'Suka Makmur MI',sub:'Mekakau Ilir',comp:'Family Business',sc:'Good Agricultural Practices',topic:'General GAP',male:18,female:0,total:18},
+  {id:3016,date:'10 Apr 2026',fgId:'MI-3014',group:'Maju Jaya II',sub:'Mekakau Ilir',comp:'Family Business',sc:'Good Agricultural Practices',topic:'General GAP',male:8,female:0,total:8},
+  {id:3017,date:'10 Apr 2026',fgId:'MI-3015',group:'Pagar Batu',sub:'Mekakau Ilir',comp:'Family Business',sc:'Good Agricultural Practices',topic:'General GAP',male:14,female:0,total:14},
+  {id:3018,date:'10 Apr 2026',fgId:'BAG-2017',group:'KWT Anggrek',sub:'Banding Agung',comp:'Family Business',sc:'Good Agricultural Practices',topic:'General GAP',male:8,female:0,total:8},
+  {id:3019,date:'10 Apr 2026',fgId:'BAG-2017',group:'KWT Anggrek',sub:'Banding Agung',comp:'Family Business',sc:'Good Agricultural Practices',topic:'Fertilizer',male:8,female:0,total:8},
+  {id:3020,date:'10 Apr 2026',fgId:'MI-3033',group:'Bersama',sub:'Mekakau Ilir',comp:'Family Business',sc:'Good Agricultural Practices',topic:'General GAP',male:7,female:0,total:7},
+  {id:3021,date:'11 Apr 2026',fgId:'BAG-2097',group:'Mekar Sari BA',sub:'Banding Agung',comp:'Family Business',sc:'Good Agricultural Practices',topic:'General GAP',male:5,female:0,total:5},
+  {id:3022,date:'11 Apr 2026',fgId:'BAG-2097',group:'Mekar Sari BA',sub:'Banding Agung',comp:'Climate',sc:'Analog Forestry',topic:'Analog Forestry Implementation',male:5,female:0,total:5},
+  {id:3023,date:'12 Apr 2026',fgId:'BAG-2091',group:'Sepakat',sub:'Banding Agung',comp:'Family Business',sc:'Good Agricultural Practices',topic:'General GAP',male:5,female:0,total:5},
+  {id:3024,date:'12 Apr 2026',fgId:'BAG-2091',group:'Sepakat',sub:'Banding Agung',comp:'Climate',sc:'Analog Forestry',topic:'Analog Forestry Implementation',male:5,female:0,total:5},
+  {id:3025,date:'13 Apr 2026',fgId:'MI-3046',group:'Sejurai',sub:'Mekakau Ilir',comp:'Family Business',sc:'Good Agricultural Practices',topic:'General GAP',male:8,female:0,total:8},
+  {id:3026,date:'13 Apr 2026',fgId:'N/A',group:'Rantau Nipis Mandiri',sub:'Banding Agung',comp:'Family Business',sc:'Good Agricultural Practices',topic:'General GAP',male:12,female:0,total:12},
+  {id:3027,date:'14 Apr 2026',fgId:'BAG-2092',group:'Setia Kawan',sub:'Banding Agung',comp:'Family Business',sc:'Good Agricultural Practices',topic:'General GAP',male:14,female:0,total:14},
+  {id:3028,date:'16 Apr 2026',fgId:'MI-3043',group:'Suka Maju MI',sub:'Mekakau Ilir',comp:'Family Business',sc:'Good Agricultural Practices',topic:'Pruning',male:16,female:0,total:16},
+  {id:3029,date:'16 Apr 2026',fgId:'MI-3043',group:'Suka Maju MI',sub:'Mekakau Ilir',comp:'Family Business',sc:'Good Agricultural Practices',topic:'General GAP',male:16,female:0,total:16},
+  {id:3030,date:'16 Apr 2026',fgId:'MI-3027',group:'Permata Hijau',sub:'Mekakau Ilir',comp:'Family Business',sc:'Good Agricultural Practices',topic:'Pruning',male:16,female:0,total:16},
+  {id:3031,date:'16 Apr 2026',fgId:'MI-3027',group:'Permata Hijau',sub:'Mekakau Ilir',comp:'Family Business',sc:'Good Agricultural Practices',topic:'General GAP',male:16,female:0,total:16},
+  {id:3032,date:'17 Apr 2026',fgId:'MI-3047',group:'KWT Bukit Barisan',sub:'Mekakau Ilir',comp:'Family Business',sc:'Good Agricultural Practices',topic:'Nursery Management',male:7,female:0,total:7},
+  {id:3033,date:'17 Apr 2026',fgId:'MI-3037',group:'KTH Bukit Barisan II',sub:'Mekakau Ilir',comp:'Family Business',sc:'Good Agricultural Practices',topic:'General GAP',male:16,female:0,total:16},
+  {id:3034,date:'17 Apr 2026',fgId:'MI-3022',group:'Karya Alam Mekar',sub:'Mekakau Ilir',comp:'Family Business',sc:'Good Agricultural Practices',topic:'General GAP',male:20,female:0,total:20},
+  {id:3035,date:'17 Apr 2026',fgId:'BAG-2086',group:'Panca Usaha',sub:'Banding Agung',comp:'Family Business',sc:'Good Agricultural Practices',topic:'General GAP',male:18,female:0,total:18},
+  {id:3036,date:'17 Apr 2026',fgId:'BAG-2082',group:'Mekar Tani',sub:'Banding Agung',comp:'Climate',sc:'Analog Forestry',topic:'Analog Forestry Implementation',male:9,female:0,total:9},
+  {id:3037,date:'17 Apr 2026',fgId:'BAG-2082',group:'Mekar Tani',sub:'Banding Agung',comp:'Family Business',sc:'Good Agricultural Practices',topic:'General GAP',male:9,female:0,total:9},
+  {id:3038,date:'17 Apr 2026',fgId:'MI-3045',group:'Pematang Panjang',sub:'Mekakau Ilir',comp:'Climate',sc:'Analog Forestry',topic:'Analog Forestry Implementation',male:7,female:0,total:7},
+  {id:3039,date:'17 Apr 2026',fgId:'MI-3045',group:'Pematang Panjang',sub:'Mekakau Ilir',comp:'Family Business',sc:'Good Agricultural Practices',topic:'General GAP',male:7,female:0,total:7},
+  {id:3040,date:'17 Apr 2026',fgId:'BAG-2011',group:'KWT Mawar',sub:'Banding Agung',comp:'Organizational',sc:'Org. Development',topic:'General Meeting',male:29,female:0,total:29},
+  {id:3041,date:'18 Apr 2026',fgId:'BAG-2097',group:'Mekar Sari BA',sub:'Banding Agung',comp:'Family Business',sc:'Good Agricultural Practices',topic:'Integrated Pest Mgmt',male:6,female:0,total:6},
+  {id:3042,date:'18 Apr 2026',fgId:'MI-3041',group:'Cinta Damai',sub:'Mekakau Ilir',comp:'Family Business',sc:'Good Agricultural Practices',topic:'General GAP',male:7,female:0,total:7},
+  {id:3043,date:'19 Apr 2026',fgId:'BAG-2091',group:'Sepakat',sub:'Banding Agung',comp:'Family Business',sc:'Good Agricultural Practices',topic:'Fertilizer',male:8,female:0,total:8},
+  {id:3044,date:'19 Apr 2026',fgId:'BAG-2091',group:'Sepakat',sub:'Banding Agung',comp:'Family Business',sc:'Good Agricultural Practices',topic:'Integrated Pest Mgmt',male:8,female:0,total:8},
+  {id:3045,date:'19 Apr 2026',fgId:'MI-3017',group:'Bunut Dalam',sub:'Mekakau Ilir',comp:'Family Business',sc:'Good Agricultural Practices',topic:'General GAP',male:10,female:0,total:10},
+  {id:3046,date:'20 Apr 2026',fgId:'MI-3036',group:'KTH Tebing Naning',sub:'Mekakau Ilir',comp:'Farmer Organization',sc:'Org. Development',topic:'Organizational Management',male:16,female:0,total:16},
+  {id:3047,date:'20 Apr 2026',fgId:'MI-3046',group:'Sejurai',sub:'Mekakau Ilir',comp:'Family Business',sc:'Good Agricultural Practices',topic:'Integrated Pest Mgmt',male:13,female:0,total:13},
+  {id:3048,date:'20 Apr 2026',fgId:'MI-3046',group:'Sejurai',sub:'Mekakau Ilir',comp:'Family Business',sc:'Good Agricultural Practices',topic:'Fertilizer',male:13,female:0,total:13},
+  {id:3049,date:'20 Apr 2026',fgId:'MI-3030',group:'Karya Mandiri',sub:'Mekakau Ilir',comp:'Family Business',sc:'Good Agricultural Practices',topic:'Integrated Pest Mgmt',male:19,female:0,total:19},
+  {id:3050,date:'20 Apr 2026',fgId:'MI-3013',group:'Sepakat Jaya MI',sub:'Mekakau Ilir',comp:'Family Business',sc:'Good Agricultural Practices',topic:'General GAP',male:9,female:0,total:9},
+  {id:3051,date:'22 Apr 2026',fgId:'LSG-2097',group:'Maju Lancar',sub:'Lumbok Seminung',comp:'Family Business',sc:'Good Agricultural Practices',topic:'General GAP',male:4,female:0,total:4},
+  {id:3052,date:'22 Apr 2026',fgId:'LSG-3013',group:'Sunda Empire',sub:'Lumbok Seminung',comp:'Family Business',sc:'Good Agricultural Practices',topic:'General GAP',male:2,female:0,total:2},
+  {id:3053,date:'22 Apr 2026',fgId:'BAG-2088',group:'KWT Melati',sub:'Banding Agung',comp:'Family Business',sc:'Good Agricultural Practices',topic:'Soil Management',male:11,female:0,total:11},
+  {id:3054,date:'22 Apr 2026',fgId:'MI-3021',group:'Serunting',sub:'Mekakau Ilir',comp:'Family Business',sc:'Good Agricultural Practices',topic:'General GAP',male:13,female:0,total:13},
+  {id:3055,date:'23 Apr 2026',fgId:'LSG-2085',group:'Sumber Rezeki LS',sub:'Lumbok Seminung',comp:'Family Business',sc:'Good Agricultural Practices',topic:'General GAP',male:12,female:0,total:12},
+  {id:3056,date:'23 Apr 2026',fgId:'MI-3039',group:'Perupuk Jaya',sub:'Mekakau Ilir',comp:'Family Business',sc:'Good Agricultural Practices',topic:'General GAP',male:13,female:0,total:13},
+  {id:3057,date:'24 Apr 2026',fgId:'LSG-2086',group:'Maju Jaya LS',sub:'Lumbok Seminung',comp:'Family Business',sc:'Good Agricultural Practices',topic:'General GAP',male:5,female:0,total:5},
+  {id:3058,date:'24 Apr 2026',fgId:'LSG-2087',group:'Payung Jurai',sub:'Lumbok Seminung',comp:'Family Business',sc:'Good Agricultural Practices',topic:'General GAP',male:5,female:0,total:5},
+  {id:3059,date:'27 Apr 2026',fgId:'LSG-2090',group:'Way Jelatang',sub:'Lumbok Seminung',comp:'Family Business',sc:'Good Agricultural Practices',topic:'General GAP',male:7,female:0,total:7},
+  {id:3060,date:'22 Apr 2026',fgId:'BAG-2088',group:'KWT Melati',sub:'Banding Agung',comp:'Family Business',sc:'Good Agricultural Practices',topic:'Soil Management',male:11,female:0,total:11},
+  {id:3061,date:'25 Apr 2026',fgId:'BAG-2095',group:'KWT Pantai Jaya',sub:'Banding Agung',comp:'Family Business',sc:'Good Agricultural Practices',topic:'Integrated Pest Mgmt',male:14,female:0,total:14}
+];
+
+const KPI = [
+  {out:'Conservation',output:'Conservation Agreements',ind:'Conservation agreements signed',target:10,prog:10,pct:1.0},
+  {out:'Conservation',output:'Nurseries & Seedlings',ind:'Community nurseries established',target:30,prog:17,pct:0.567},
+  {out:'Conservation',output:'Nurseries & Seedlings',ind:'In-house seedlings distributed',target:200000,prog:16820,pct:0.084},
+  {out:'Conservation',output:'Nurseries & Seedlings',ind:'Outsourced seedlings distributed',target:1000000,prog:155374,pct:0.155},
+  {out:'Conservation',output:'Nurseries & Seedlings',ind:'Seedlings survival rate (%)',target:70,prog:70.1,pct:1.001},
+  {out:'Conservation',output:'Beekeeping',ind:'Beekeeping farmers',target:120,prog:72,pct:0.600},
+  {out:'Conservation',output:'Beekeeping',ind:'Honey production (kg/year)',target:60,prog:40.55,pct:0.676},
+  {out:'Conservation',output:'Degraded Land',ind:'Degraded land restored (ha)',target:50,prog:177,pct:3.540},
+  {out:'Conservation',output:'Degraded Land',ind:'Plants at degraded land',target:500,prog:3298,pct:6.596},
+  {out:'Conservation',output:'Degraded Land',ind:'Farmers in restoration',target:100,prog:89,pct:0.890},
+  {out:'Alternative Livelihoods',output:'Analog Forestry',ind:'Farm profiles for analog forestry',target:1000,prog:1019,pct:1.019},
+  {out:'Alternative Livelihoods',output:'Analog Forestry',ind:'Hectares with analog forestry',target:1000,prog:1489,pct:1.489},
+  {out:'Alternative Livelihoods',output:'Analog Forestry',ind:'Plant species diversity increase (%)',target:30,prog:34,pct:1.133},
+  {out:'Alternative Livelihoods',output:'Mushroom',ind:'Women in mushroom cultivation',target:400,prog:349,pct:0.873},
+  {out:'Alternative Livelihoods',output:'Mushroom',ind:'Mushroom production capacity (kg)',target:1800,prog:1554,pct:0.863},
+  {out:'Alternative Livelihoods',output:'Mushroom',ind:'Mushroom yield (kg)',target:600,prog:339.42,pct:0.566},
+  {out:'Alternative Livelihoods',output:'Mushroom',ind:'Mushroom market value (IDR)',target:21000000,prog:8974999,pct:0.427},
+  {out:'Alternative Livelihoods',output:'Home Gardening',ind:'Women in home gardening',target:200,prog:121,pct:0.605},
+  {out:'Alternative Livelihoods',output:'Home Gardening',ind:'Vegetable varieties cultivated',target:15,prog:15,pct:1.000},
+  {out:'Alternative Livelihoods',output:'Home Gardening',ind:'Home vegetable yield (kg)',target:300,prog:573.45,pct:1.912},
+  {out:'Alternative Livelihoods',output:'Home Gardening',ind:'Home garden market value (IDR)',target:10000000,prog:5042239,pct:0.504},
+  {out:'Alternative Livelihoods',output:'Livestock',ind:'Farmers using silage for goats',target:60,prog:20,pct:0.333},
+  {out:'Alternative Livelihoods',output:'Livestock',ind:'Livestock fed with silage',target:400,prog:222,pct:0.555},
+  {out:'Alternative Livelihoods',output:'Livestock',ind:'Farmers in rice-duck farming',target:50,prog:10,pct:0.200},
+  {out:'Alternative Livelihoods',output:'Livestock',ind:'Duck egg production',target:7500,prog:2788,pct:0.372},
+  {out:'Alternative Livelihoods',output:'Livestock',ind:'Duck egg income (IDR)',target:30000000,prog:7201000,pct:0.240},
+  {out:'Farmer Organizations',output:'Farmer Groups',ind:'Farmer groups established',target:40,prog:50,pct:1.250},
+  {out:'Farmer Organizations',output:'Farmer Groups',ind:'Forest farmer groups',target:8,prog:6,pct:0.750},
+  {out:'Farmer Organizations',output:'Farmer Groups',ind:'Woman farmer groups',target:25,prog:25,pct:1.000},
+  {out:'Farmer Organizations',output:'Marketing Cooperative',ind:'Marketing cooperatives (KPB)',target:2,prog:1,pct:0.500},
+  {out:'Farmer Organizations',output:'Marketing Cooperative',ind:'Agricultural products sold (ton)',target:500,prog:0,pct:0.000},
+  {out:'Farmer Organizations',output:'Marketing Cooperative',ind:'Sales value (IDR)',target:25000000,prog:0,pct:0.000},
+  {out:'Farmer Organizations',output:'Marketing Cooperative',ind:'Farmers via cooperative',target:40,prog:0,pct:0.000},
+  {out:'Farmer Organizations',output:'Marketing Cooperative',ind:'Cooperative net profit (IDR)',target:1750000,prog:0,pct:0.000},
+  {out:'Farmer Organizations',output:'Savings Cooperative',ind:'Savings cooperatives established',target:5,prog:6,pct:1.200},
+  {out:'Farmer Organizations',output:'Savings Cooperative',ind:'Total savings (IDR)',target:8000000,prog:5768500,pct:0.721},
+  {out:'Farmer Organizations',output:'Savings Cooperative',ind:'Active saving/borrowing members',target:50,prog:26,pct:0.520}
+];
+
+const COLORS=['#7ab648','#4a8c3f','#3a8db5','#d4832a','#7854a8','#c2474a','#a8cc78','#5ab0c8','#e8b050','#8b70c0'];
+const VILS={
+  'Banding Agung':['Karang Indah','Sumber Makmur','Tanjung Agung'],
+  'Lumbok Seminung':['Pancur Mas','Tawan Suka Mulya','Ujung Rembun'],
+  'Mekakau Ilir':['Bunut','Air Baru','Sinar Marga','Galang Tinggi']
+};
+
+// ==============================================================
+// FILTER STATE
+// ==============================================================
+let FS={reg:'',vil:'',gt:'',st:''};
+let locked=true;
+let mapInst=null;
+
+function filteredOrg(){
+  return ORG.filter(g=>{
+    if(FS.reg && g.sub!==FS.reg) return false;
+    if(FS.vil && g.village!==FS.vil) return false;
+    if(FS.gt && g.type!==FS.gt) return false;
+    if(FS.st && g.status!==FS.st) return false;
+    return true;
+  });
+}
+
+function filteredTrain(){
+  return TRAINING.filter(t=>{
+    if(FS.reg && t.sub!==FS.reg) return false;
+    return true;
+  });
+}
+
+// ==============================================================
+// SIDEBAR & PAGE NAV
+// ==============================================================
+const PAGE_TITLES={overview:'Executive Overview',kpi:'KPI Performance',training:'Training Contact',farmer:'Farmer Analysis',map:'Regional Map',editor:'Data Editor'};
+let currentPage='overview';
+let chartsRendered={};
+
+document.querySelectorAll('.sl-item').forEach(el=>{
+  el.addEventListener('click',()=>{
+    const p=el.dataset.page;
+    document.querySelectorAll('.sl-item').forEach(x=>x.classList.remove('on'));
+    el.classList.add('on');
+    document.querySelectorAll('.page').forEach(x=>x.classList.remove('on'));
+    document.getElementById('page-'+p).classList.add('on');
+    document.getElementById('ptitle').textContent=PAGE_TITLES[p]||p;
+    currentPage=p;
+    // Render charts for this page after it's visible
+    setTimeout(()=>renderPage(p),50);
+    if(p==='map') setTimeout(()=>initOrResizeMap(),100);
+  });
+});
+
+let slim=false;
+function toggleSidebar(){
+  slim=!slim;
+  document.getElementById('sidebar').classList.toggle('slim',slim);
+  document.getElementById('main').classList.toggle('slim',slim);
+  document.getElementById('sltoggle').textContent=slim?'▶':'◀';
+  setTimeout(()=>resizeAll(),300);
+}
+
+// ==============================================================
+// FILTER LOGIC
+// ==============================================================
+function onRegionChange(){
+  FS.reg=document.getElementById('fReg').value;
+  const vSel=document.getElementById('fVil');
+  vSel.innerHTML='<option value="">All Villages</option>';
+  if(FS.reg && VILS[FS.reg]) VILS[FS.reg].forEach(v=>{const o=document.createElement('option');o.value=o.textContent=v;vSel.appendChild(o);});
+  FS.vil=''; vSel.value='';
+  applyFilters();
+}
+function applyFilters(){
+  FS.reg=document.getElementById('fReg').value;
+  FS.vil=document.getElementById('fVil').value;
+  FS.gt=document.getElementById('fGT').value;
+  FS.st=document.getElementById('fSt').value;
+  updateKPICards();
+  chartsRendered={};
+  renderPage(currentPage);
+  if(currentPage==='map') renderMapStats();
+}
+function resetFilters(){
+  ['fReg','fVil','fGT','fSt'].forEach(id=>document.getElementById(id).value='');
+  document.getElementById('fVil').innerHTML='<option value="">All Villages</option>';
+  FS={reg:'',vil:'',gt:'',st:''};
+  applyFilters();
+}
+
+// ==============================================================
+// KPI CARDS UPDATE
+// ==============================================================
+function updateKPICards(){
+  const orgs=filteredOrg();
+  const total=orgs.reduce((s,g)=>s+g.registered,0);
+  const active=orgs.reduce((s,g)=>s+g.active,0);
+  const inactive=total-active;
+  const male=orgs.reduce((s,g)=>s+g.male,0);
+  const female=orgs.reduce((s,g)=>s+g.female,0);
+  const femPct=total?Math.round(female/total*100):0;
+  document.getElementById('kv-total').textContent=total.toLocaleString();
+  document.getElementById('kv-act').textContent=active.toLocaleString();
+  document.getElementById('kv-inact-sub').textContent=inactive.toLocaleString()+' inactive';
+  document.getElementById('kv-grp').textContent=orgs.length;
+  document.getElementById('kv-grp-sub').textContent=orgs.filter(g=>g.type==='Farmer Group').length+' Farmer + '+orgs.filter(g=>g.type==='Woman Group').length+' Women';
+  document.getElementById('kv-fem').textContent=female.toLocaleString();
+  document.getElementById('kv-fem-sub').textContent=femPct+'% of total';
+  document.getElementById('topActive').textContent=active.toLocaleString()+' Active';
+  document.getElementById('fcount').textContent='Showing '+total.toLocaleString()+' farmers';
+  const actPct=total?Math.round(active/total*100):0;
+  const b1=document.getElementById('kbar-act'); if(b1) b1.style.width=actPct+'%';
+  const b2=document.getElementById('kbar-fem'); if(b2) b2.style.width=femPct+'%';
+}
+
+// ==============================================================
+// CHART INIT (lazy per page)
+// ==============================================================
+function ec(id){
+  const el=document.getElementById(id);
+  if(!el||!el.offsetParent) return null; // not visible
+  if(echarts.getInstanceByDom(el)) return echarts.getInstanceByDom(el);
+  return echarts.init(el,null,{renderer:'canvas'});
+}
+
+function renderPage(p){
+  if(p==='overview') renderOverview();
+  if(p==='kpi') renderKPIPage();
+  if(p==='training') renderTrainingPage();
+  if(p==='farmer') renderFarmerPage();
+  if(p==='map') renderMapPage();
+  if(p==='editor') renderEditorTables();
+}
+
+// ==============================================================
+// OVERVIEW CHARTS
+// ==============================================================
+function renderOverview(){
+  const orgs=filteredOrg();
+  // Region stacked bar
+  (()=>{
+    const c=ec('ch-region'); if(!c) return;
+    const byReg={};
+    orgs.forEach(g=>{const r=g.sub;if(!byReg[r])byReg[r]={a:0,i:0};byReg[r].a+=g.active;byReg[r].i+=g.inactive;});
+    const keys=Object.keys(byReg);
+    c.setOption({
+      tooltip:{trigger:'axis',axisPointer:{type:'shadow'},formatter:p=>`<b>${p[0].axisValue}</b><br/>Active: ${p[0].value}<br/>Inactive: ${p[1].value}<br/>Total: ${p[0].value+p[1].value}`},
+      legend:{bottom:5,data:['Active','Inactive'],textStyle:{fontSize:11,fontFamily:'Plus Jakarta Sans'}},
+      grid:{top:15,bottom:50,left:10,right:10,containLabel:true},
+      xAxis:{type:'category',data:keys,axisLabel:{fontFamily:'Plus Jakarta Sans',fontSize:11}},
+      yAxis:{type:'value',axisLabel:{fontFamily:'Plus Jakarta Sans',fontSize:10}},
+      series:[
+        {name:'Active',type:'bar',stack:'t',data:keys.map(k=>byReg[k].a),itemStyle:{color:'#7ab648'},emphasis:{focus:'series'}},
+        {name:'Inactive',type:'bar',stack:'t',data:keys.map(k=>byReg[k].i),itemStyle:{color:'#f0c0a0',borderRadius:[4,4,0,0]},emphasis:{focus:'series'}}
+      ]
+    });
+    c.off('click'); c.on('click',p=>{document.getElementById('fReg').value=p.name;onRegionChange();});
+  })();
+
+  // Gender donut
+  (()=>{
+    const c=ec('ch-gender'); if(!c) return;
+    const male=orgs.reduce((s,g)=>s+g.male,0);
+    const female=orgs.reduce((s,g)=>s+g.female,0);
+    c.setOption({
+      tooltip:{trigger:'item',formatter:'{b}: {c} ({d}%)'},
+      legend:{bottom:5,textStyle:{fontSize:11,fontFamily:'Plus Jakarta Sans'}},
+      series:[{type:'pie',radius:['42%','70%'],center:['50%','44%'],
+        data:[{value:male,name:'Male',itemStyle:{color:'#3a8db5'}},{value:female,name:'Female',itemStyle:{color:'#c2474a'}}],
+        label:{show:true,formatter:'{b}\n{c}',fontFamily:'Plus Jakarta Sans',fontSize:11},
+        emphasis:{itemStyle:{shadowBlur:10}}}]
+    });
+  })();
+
+  // Group type
+  (()=>{
+    const c=ec('ch-gtype'); if(!c) return;
+    const fg=orgs.filter(g=>g.type==='Farmer Group').length;
+    const wg=orgs.filter(g=>g.type==='Woman Group').length;
+    c.setOption({
+      tooltip:{trigger:'item',formatter:'{b}: {c} ({d}%)'},
+      legend:{bottom:5,textStyle:{fontSize:10}},
+      series:[{type:'pie',radius:['40%','68%'],center:['50%','42%'],
+        data:[{value:fg,name:'Farmer Group',itemStyle:{color:'#4a8c3f'}},{value:wg,name:'Woman Group',itemStyle:{color:'#c2474a'}}],
+        label:{show:true,formatter:'{b}\n{c}',fontSize:10},
+        emphasis:{itemStyle:{shadowBlur:8}}}]
+    });
+  })();
+
+  // Status donut
+  (()=>{
+    const c=ec('ch-status'); if(!c) return;
+    const active=orgs.reduce((s,g)=>s+g.active,0);
+    const inactive=orgs.reduce((s,g)=>s+g.inactive,0);
+    c.setOption({
+      tooltip:{trigger:'item',formatter:'{b}: {c} ({d}%)'},
+      legend:{bottom:5,textStyle:{fontSize:10}},
+      series:[{type:'pie',radius:['40%','68%'],center:['50%','42%'],
+        data:[{value:active,name:'Active',itemStyle:{color:'#7ab648'}},{value:inactive,name:'Inactive',itemStyle:{color:'#e08080'}}],
+        label:{show:true,formatter:'{b}\n{c}',fontSize:10},
+        emphasis:{itemStyle:{shadowBlur:8}}}]
+    });
+  })();
+
+  // Land & HH
+  (()=>{
+    const c=ec('ch-landHH'); if(!c) return;
+    const sumData=[
+      {sub:'Banding Agung',hh:296,land:318.71},
+      {sub:'Lumbok Seminung',hh:178,land:252.69},
+      {sub:'Mekakau Ilir',hh:518,land:808.96}
+    ].filter(d=>!FS.reg||d.sub===FS.reg);
+    c.setOption({
+      tooltip:{trigger:'axis'},
+      legend:{bottom:5,textStyle:{fontSize:10}},
+      grid:{top:15,bottom:55,left:10,right:10,containLabel:true},
+      xAxis:{type:'category',data:sumData.map(d=>d.sub),axisLabel:{fontSize:9,interval:0,rotate:10}},
+      yAxis:[{type:'value',name:'HH',nameTextStyle:{fontSize:9},axisLabel:{fontSize:9}},{type:'value',name:'Ha',nameTextStyle:{fontSize:9},axisLabel:{fontSize:9}}],
+      series:[
+        {name:'Households',type:'bar',data:sumData.map(d=>d.hh),itemStyle:{color:'#3a8db5'},yAxisIndex:0,barMaxWidth:40},
+        {name:'Land (Ha)',type:'line',data:sumData.map(d=>d.land),itemStyle:{color:'#d4832a'},symbol:'circle',symbolSize:7,lineStyle:{width:2.5},yAxisIndex:1}
+      ]
+    });
+  })();
+}
+
+// ==============================================================
+// KPI PAGE
+// ==============================================================
+function renderKPIPage(){
+  const shown=document.querySelector('.kpi-inner[style=""],.kpi-inner:not([style])');
+  // Render whichever inner tab is visible
+  document.querySelectorAll('.kpi-inner').forEach(el=>{
+    if(el.style.display!=='none') renderKPIInner(el.id.replace('kpi-',''));
+  });
+}
+
+function renderKPIInner(name){
+  if(name==='cons') renderKPIBar('ch-cons-bar','pl-cons',KPI.filter(k=>k.out==='Conservation'));
+  if(name==='live') renderKPIBarH('ch-live-bar','pl-live',KPI.filter(k=>k.out==='Alternative Livelihoods'));
+  if(name==='forg') renderKPIBar('ch-forg-bar','pl-forg',KPI.filter(k=>k.out==='Farmer Organizations'));
+  if(name==='all') renderKPIAll();
+}
+
+function pctColor(p){return p>=1?'#7ab648':p>=0.7?'#d4832a':'#c2474a';}
+
+function renderKPIBar(cid,plid,data){
+  const c=ec(cid); if(!c) return;
+  const labels=data.map(k=>k.ind.length>28?k.ind.slice(0,26)+'..':k.ind);
+  const vals=data.map(k=>Math.min(Math.round(k.pct*100),400));
+  c.setOption({
+    tooltip:{trigger:'axis',formatter:p=>`<b>${data[p[0].dataIndex].ind}</b><br/>Achievement: ${Math.round(data[p[0].dataIndex].pct*100)}%<br/>Progress: ${data[p[0].dataIndex].prog.toLocaleString()} / Target: ${data[p[0].dataIndex].target.toLocaleString()}`},
+    grid:{top:15,bottom:10,left:10,right:10,containLabel:true},
+    xAxis:{type:'category',data:labels,axisLabel:{fontSize:9,interval:0,rotate:30,fontFamily:'Plus Jakarta Sans'}},
+    yAxis:{type:'value',axisLabel:{fontSize:9,formatter:v=>v+'%'},max:Math.max(...vals,110)},
+    series:[{
+      type:'bar',barMaxWidth:32,
+      data:vals.map((v,i)=>({value:v,itemStyle:{color:pctColor(data[i].pct)}})),
+      markLine:{silent:true,data:[{yAxis:100,lineStyle:{color:'#4a8c3f',type:'dashed',width:1.5},label:{formatter:'100%',fontFamily:'Plus Jakarta Sans',fontSize:10}}]}
+    }]
+  });
+  const pl=document.getElementById(plid); if(!pl) return;
+  pl.innerHTML=data.map(k=>{
+    const p=Math.min(Math.round(k.pct*100),100);
+    const col=pctColor(k.pct);
+    return `<div class="pitem">
+      <div class="ph"><span class="plabel">${k.ind}</span><span class="ppct" style="color:${col}">${Math.round(k.pct*100)}%</span></div>
+      <div class="ptrack"><div class="pfill" style="width:${p}%;background:${col}"></div></div>
+      <div class="pmeta"><span>Progress: ${k.prog.toLocaleString()}</span><span>Target: ${k.target.toLocaleString()}</span></div>
+    </div>`;
+  }).join('');
+}
+
+function renderKPIBarH(cid,plid,data){
+  const c=ec(cid); if(!c) return;
+  const vals=data.map(k=>Math.min(Math.round(k.pct*100),400));
+  c.setOption({
+    tooltip:{trigger:'axis',formatter:p=>`<b>${data[p[0].dataIndex].ind}</b><br/>Achievement: ${Math.round(data[p[0].dataIndex].pct*100)}%`},
+    grid:{top:10,bottom:10,left:10,right:60,containLabel:true},
+    xAxis:{type:'value',axisLabel:{fontSize:9,formatter:v=>v+'%'},max:Math.max(...vals,110)},
+    yAxis:{type:'category',data:data.map(k=>k.ind.length>32?k.ind.slice(0,30)+'..':k.ind),axisLabel:{fontSize:9,fontFamily:'Plus Jakarta Sans'}},
+    series:[{
+      type:'bar',barMaxWidth:14,
+      data:vals.map((v,i)=>({value:v,itemStyle:{color:pctColor(data[i].pct)}})),
+      markLine:{silent:true,data:[{xAxis:100,lineStyle:{color:'#4a8c3f',type:'dashed',width:1.5}}]}
+    }]
+  });
+  const pl=document.getElementById(plid); if(!pl) return;
+  pl.innerHTML=data.map(k=>{
+    const p=Math.min(Math.round(k.pct*100),100);
+    const col=pctColor(k.pct);
+    return `<div class="pitem">
+      <div class="ph"><span class="plabel">${k.ind}</span><span class="ppct" style="color:${col}">${Math.round(k.pct*100)}%</span></div>
+      <div class="ptrack"><div class="pfill" style="width:${p}%;background:${col}"></div></div>
+      <div class="pmeta"><span>Progress: ${k.prog.toLocaleString()}</span><span>Target: ${k.target.toLocaleString()}</span></div>
+    </div>`;
+  }).join('');
+}
+
+function renderKPIAll(){
+  // Radar
+  (()=>{
+    const c=ec('ch-kpi-radar'); if(!c) return;
+    const avgs={};
+    KPI.forEach(k=>{if(!avgs[k.out])avgs[k.out]=[];avgs[k.out].push(k.pct);});
+    const entries=Object.entries(avgs).map(([n,v])=>({name:n,avg:Math.round(v.reduce((a,b)=>a+b,0)/v.length*100)}));
+    c.setOption({
+      tooltip:{},
+      radar:{indicator:entries.map(e=>({name:e.name,max:200})),shape:'polygon',splitNumber:4,axisName:{color:'#556344',fontSize:11,fontFamily:'Plus Jakarta Sans'}},
+      series:[{type:'radar',data:[{value:entries.map(e=>e.avg),name:'Avg Achievement',
+        areaStyle:{color:'rgba(122,182,72,.2)'},lineStyle:{color:'#7ab648',width:2},itemStyle:{color:'#7ab648'}}]}]
+    });
+  })();
+  // All bar
+  (()=>{
+    const c=ec('ch-kpi-all'); if(!c) return;
+    const sorted=[...KPI].sort((a,b)=>b.pct-a.pct);
+    c.setOption({
+      tooltip:{trigger:'axis',formatter:p=>`<b>${sorted[p[0].dataIndex].ind}</b><br/>${Math.round(sorted[p[0].dataIndex].pct*100)}%`},
+      grid:{top:10,bottom:10,left:10,right:60,containLabel:true},
+      xAxis:{type:'value',axisLabel:{fontSize:9,formatter:v=>v+'%'}},
+      yAxis:{type:'category',data:sorted.map(k=>k.ind.length>26?k.ind.slice(0,24)+'..':k.ind),axisLabel:{fontSize:8}},
+      series:[{type:'bar',barMaxWidth:10,data:sorted.map(k=>({value:Math.min(Math.round(k.pct*100),400),itemStyle:{color:pctColor(k.pct)}}))}]
+    });
+  })();
+}
+
+// ==============================================================
+// INNER TAB SWITCHER
+// ==============================================================
+function showInner(ns,id,btn){
+  document.querySelectorAll('[id^="'+ns+'-"]').forEach(el=>{if(el.tagName!=='BUTTON')el.style.display='none';});
+  document.getElementById(ns+'-'+id).style.display='';
+  const parent=btn.closest('.innertabs');
+  parent.querySelectorAll('.itbtn').forEach(b=>b.classList.remove('on'));
+  btn.classList.add('on');
+  setTimeout(()=>{
+    if(ns==='kpi') renderKPIInner(id);
+    if(ns==='ed') renderEditorTables();
+    resizeAll();
+  },50);
+}
+
+// ==============================================================
+// TRAINING PAGE
+// ==============================================================
+function renderTrainingPage(){
+  const tr=filteredTrain();
+  const totalPax=tr.reduce((s,t)=>s+t.total,0);
+  const uniqueTopics=new Set(tr.map(t=>t.topic)).size;
+  const fgReached=new Set(tr.map(t=>t.fgId)).size;
+  document.getElementById('kv-sess').textContent=tr.length;
+  document.getElementById('kv-pax').textContent=totalPax;
+  document.getElementById('kv-topics').textContent=uniqueTopics;
+  document.getElementById('kv-fgr').textContent=fgReached;
+
+  // Component pie
+  (()=>{
+    const c=ec('ch-tr-comp'); if(!c) return;
+    const m={};tr.forEach(t=>{const k=t.comp;m[k]=(m[k]||0)+1;});
+    const entries=Object.entries(m).sort((a,b)=>b[1]-a[1]);
+    c.setOption({
+      tooltip:{trigger:'item',formatter:'{b}: {c} sessions ({d}%)'},
+      legend:{bottom:5,textStyle:{fontSize:10}},
+      series:[{type:'pie',radius:['38%','65%'],center:['50%','44%'],
+        data:entries.map(([k,v],i)=>({name:k,value:v,itemStyle:{color:COLORS[i]}})),
+        label:{show:true,formatter:'{b}\n{c}',fontSize:10},
+        emphasis:{itemStyle:{shadowBlur:8}}}]
+    });
+  })();
+
+  // Region grouped bar
+  (()=>{
+    const c=ec('ch-tr-reg'); if(!c) return;
+    const m={};tr.forEach(t=>{const r=t.sub;if(!m[r])m[r]={s:0,p:0};m[r].s++;m[r].p+=t.total;});
+    const keys=Object.keys(m);
+    c.setOption({
+      tooltip:{trigger:'axis'},
+      legend:{bottom:5,textStyle:{fontSize:10}},
+      grid:{top:15,bottom:50,left:10,right:10,containLabel:true},
+      xAxis:{type:'category',data:keys,axisLabel:{fontSize:10,interval:0}},
+      yAxis:[{type:'value',name:'Sessions',axisLabel:{fontSize:9}},{type:'value',name:'Participants',axisLabel:{fontSize:9}}],
+      series:[
+        {name:'Sessions',type:'bar',data:keys.map(k=>m[k].s),itemStyle:{color:'#7ab648'},yAxisIndex:0,barMaxWidth:35},
+        {name:'Participants',type:'line',data:keys.map(k=>m[k].p),itemStyle:{color:'#d4832a'},symbol:'circle',symbolSize:7,lineStyle:{width:2.5},yAxisIndex:1}
+      ]
+    });
+  })();
+
+  // Topic bar
+  (()=>{
+    const c=ec('ch-tr-topic'); if(!c) return;
+    const m={};tr.forEach(t=>{const k=t.topic||'Other';m[k]=(m[k]||0)+t.total;});
+    const sorted=Object.entries(m).sort((a,b)=>b[1]-a[1]);
+    c.setOption({
+      tooltip:{trigger:'axis',formatter:p=>`<b>${p[0].axisValue}</b>: ${p[0].value} participants`},
+      grid:{top:10,bottom:10,left:10,right:10,containLabel:true},
+      xAxis:{type:'value',axisLabel:{fontSize:9}},
+      yAxis:{type:'category',data:sorted.map(([k])=>k),axisLabel:{fontSize:9}},
+      series:[{type:'bar',barMaxWidth:16,data:sorted.map(([,v],i)=>({value:v,itemStyle:{color:COLORS[i%COLORS.length]}})),emphasis:{focus:'self'}}]
+    });
+  })();
+
+  // Timeline
+  (()=>{
+    const c=ec('ch-tr-date'); if(!c) return;
+    const m={};
+    tr.forEach(t=>{
+      const day=parseInt(t.date.split(' ')[0]);
+      const k='Apr '+day;
+      if(!m[k])m[k]={s:0,p:0};
+      m[k].s++;m[k].p+=t.total;
+    });
+    const days=Object.keys(m).sort((a,b)=>parseInt(a.split(' ')[1])-parseInt(b.split(' ')[1]));
+    c.setOption({
+      tooltip:{trigger:'axis'},
+      legend:{bottom:5,textStyle:{fontSize:10}},
+      grid:{top:15,bottom:50,left:10,right:10,containLabel:true},
+      xAxis:{type:'category',data:days,axisLabel:{fontSize:9,rotate:30}},
+      yAxis:[{type:'value',name:'Sessions',axisLabel:{fontSize:9}},{type:'value',name:'Participants',axisLabel:{fontSize:9}}],
+      series:[
+        {name:'Sessions',type:'bar',data:days.map(d=>m[d].s),itemStyle:{color:'#7ab648'},yAxisIndex:0,barMaxWidth:20},
+        {name:'Participants',type:'line',smooth:true,data:days.map(d=>m[d].p),itemStyle:{color:'#3a8db5'},symbol:'circle',symbolSize:6,lineStyle:{width:2},yAxisIndex:1}
+      ]
+    });
+  })();
+
+  renderTrainTable(tr);
+}
+
+function renderTrainTable(data){
+  const body=document.getElementById('tr-tbody'); if(!body) return;
+  body.innerHTML=data.map(t=>`<tr>
+    <td style="font-family:monospace;font-size:11px;color:#3a8db5;font-weight:700">${t.id}</td>
+    <td style="white-space:nowrap;font-size:11px">${t.date}</td>
+    <td style="font-family:monospace;font-size:10px;color:#556344">${t.fgId}</td>
+    <td style="font-weight:600">${t.group}</td>
+    <td>${t.sub}</td>
+    <td><span class="sbadge" style="background:#e0f1f8;color:#0d4a6e">${t.comp}</span></td>
+    <td style="font-size:11px">${t.sc}</td>
+    <td style="font-weight:500">${t.topic}</td>
+    <td style="text-align:right">${t.male}</td>
+    <td style="text-align:right">${t.female}</td>
+    <td style="text-align:right;font-weight:700">${t.total}</td>
+  </tr>`).join('');
+  document.getElementById('tr-chip').textContent=data.length+' sessions';
+}
+function searchTrain(q){renderTrainTable(TRAINING.filter(t=>!q||[t.group,t.sub,t.comp,t.sc,t.topic,t.fgId+''].some(v=>v.toLowerCase().includes(q.toLowerCase()))));}
+
+// ==============================================================
+// FARMER PAGE
+// ==============================================================
+function renderFarmerPage(){
+  const orgs=filteredOrg();
+
+  // Top 20 bar
+  (()=>{
+    const c=ec('ch-fg-top'); if(!c) return;
+    const sorted=[...orgs].sort((a,b)=>b.registered-a.registered).slice(0,20);
+    c.setOption({
+      tooltip:{trigger:'axis',axisPointer:{type:'shadow'},formatter:p=>`<b>${p[0].axisValue}</b><br/>Total: ${p[0].data.value}<br/>Type: ${sorted[p[0].dataIndex].type}`},
+      grid:{top:10,bottom:10,left:140,right:20,containLabel:false},
+      xAxis:{type:'value',axisLabel:{fontSize:9}},
+      yAxis:{type:'category',data:sorted.map(g=>g.name.length>20?g.name.slice(0,18)+'..':g.name),axisLabel:{fontSize:9,fontFamily:'Plus Jakarta Sans'}},
+      series:[{type:'bar',barMaxWidth:16,
+        data:sorted.map(g=>({value:g.registered,itemStyle:{color:g.type==='Woman Group'?'#c2474a':'#4a8c3f'}})),
+        emphasis:{focus:'self'}}]
+    });
+  })();
+
+  // Active/inactive per region
+  (()=>{
+    const c=ec('ch-fg-status'); if(!c) return;
+    const byReg={};
+    orgs.forEach(g=>{const r=g.sub;if(!byReg[r])byReg[r]={a:0,i:0};byReg[r].a+=g.active;byReg[r].i+=g.inactive;});
+    const keys=Object.keys(byReg);
+    c.setOption({
+      tooltip:{trigger:'axis'},
+      legend:{bottom:5,textStyle:{fontSize:11}},
+      grid:{top:15,bottom:55,left:10,right:10,containLabel:true},
+      xAxis:{type:'category',data:keys,axisLabel:{fontSize:11}},
+      yAxis:{type:'value',axisLabel:{fontSize:10}},
+      series:[
+        {name:'Active',type:'bar',stack:'t',data:keys.map(k=>byReg[k].a),itemStyle:{color:'#7ab648'},emphasis:{focus:'series'}},
+        {name:'Inactive',type:'bar',stack:'t',data:keys.map(k=>byReg[k].i),itemStyle:{color:'#f0a0a0',borderRadius:[4,4,0,0]},emphasis:{focus:'series'}}
+      ]
+    });
+  })();
+
+  renderOrgTable(orgs);
+}
+
+function renderOrgTable(orgs){
+  const body=document.getElementById('org-tbody'); if(!body) return;
+  body.innerHTML=orgs.map(g=>`<tr>
+    <td style="font-family:monospace;font-size:10px;color:#556344;font-weight:700">${g.id}</td>
+    <td style="font-weight:700">${g.name}</td>
+    <td><span class="sbadge ${g.type==='Woman Group'?'s-wg':'s-fg'}">${g.type}</span></td>
+    <td>${g.sub}</td>
+    <td>${g.village}</td>
+    <td><span class="sbadge ${g.status==='active'?'s-active':'s-inactive'}">${g.status}</span></td>
+    <td style="text-align:right">${g.male}</td>
+    <td style="text-align:right">${g.female}</td>
+    <td style="text-align:right;font-weight:700">${g.registered}</td>
+    <td style="text-align:right;color:#c2474a">${g.inactive}</td>
+    <td style="text-align:right;font-weight:700;color:#4a8c3f">${g.active}</td>
+  </tr>`).join('');
+  document.getElementById('org-chip').textContent=orgs.length+' groups';
+}
+function searchOrg(q){const rows=document.querySelectorAll('#org-tbody tr');rows.forEach(r=>{r.style.display=!q||r.textContent.toLowerCase().includes(q.toLowerCase())?'':'none';});}
+function filterOrgByType(t){const rows=document.querySelectorAll('#org-tbody tr');rows.forEach(r=>{r.style.display=!t||r.textContent.includes(t)?'':'none';});}
+
+// ==============================================================
+// MAP PAGE
+// ==============================================================
+function renderMapPage(){
+  renderMapStats();
+  renderMapVilCharts();
+  initOrResizeMap();
+}
+
+function renderMapStats(){
+  const REGS=[
+    {name:'Banding Agung',color:'#7ab648',farmers:607,groups:22,hh:296,land:318.71},
+    {name:'Lumbok Seminung',color:'#3a8db5',farmers:357,groups:25,hh:178,land:252.69},
+    {name:'Mekakau Ilir',color:'#d4832a',farmers:768,groups:44,hh:518,land:808.96}
+  ].filter(r=>!FS.reg||r.name===FS.reg);
+
+  (()=>{
+    const c=ec('ch-map-pie'); if(!c) return;
+    c.setOption({
+      tooltip:{trigger:'item',formatter:'{b}: {c} farmers ({d}%)'},
+      series:[{type:'pie',radius:['40%','68%'],center:['50%','44%'],
+        data:REGS.map(r=>({name:r.name,value:r.farmers,itemStyle:{color:r.color}})),
+        label:{show:true,formatter:'{b}\n{c}',fontSize:10},
+        emphasis:{itemStyle:{shadowBlur:8}}}],
+      legend:{bottom:5,textStyle:{fontSize:10}}
+    });
+  })();
+
+  const ms=document.getElementById('map-stats');
+  if(ms) ms.innerHTML=REGS.map(r=>`
+    <div class="pitem" style="cursor:pointer" onclick="filterByRegion('${r.name}')">
+      <div class="ph"><span class="plabel" style="font-weight:700">${r.name}</span><span class="ppct" style="color:${r.color}">${r.farmers}</span></div>
+      <div class="ptrack"><div class="pfill" style="width:${Math.round(r.farmers/768*100)}%;background:${r.color}"></div></div>
+      <div class="pmeta"><span>🏘 ${r.groups} groups</span><span>🏠 ${r.hh} HH</span><span>🌾 ${r.land} Ha</span></div>
+    </div>`).join('');
+}
+
+function renderMapVilCharts(){
+  const vilData={
+    ba:{id:'ch-vil-ba',data:[{v:'Karang Indah',f:112},{v:'Sumber Makmur',f:138},{v:'Tanjung Agung',f:217}],col:'#7ab648'},
+    ls:{id:'ch-vil-ls',data:[{v:'Pancur Mas',f:78},{v:'Tawan Suka Mulya',f:163},{v:'Ujung Rembun',f:175}],col:'#3a8db5'},
+    mi:{id:'ch-vil-mi',data:[{v:'Bunut',f:61},{v:'Air Baru',f:102},{v:'Sinar Marga',f:104},{v:'Galang Tinggi',f:350}],col:'#d4832a'}
+  };
+  Object.values(vilData).forEach(({id,data,col})=>{
+    const c=ec(id); if(!c) return;
+    c.setOption({
+      tooltip:{trigger:'axis',formatter:p=>`<b>${p[0].axisValue}</b>: ${p[0].value} farmers`},
+      grid:{top:10,bottom:55,left:10,right:10,containLabel:true},
+      xAxis:{type:'category',data:data.map(x=>x.v),axisLabel:{fontSize:8,rotate:20,interval:0}},
+      yAxis:{type:'value',axisLabel:{fontSize:8}},
+      series:[{type:'bar',data:data.map(x=>x.f),itemStyle:{color:col},barMaxWidth:30,emphasis:{focus:'self'}}]
+    });
+  });
+}
+
+function initOrResizeMap(){
+  const el=document.getElementById('leafmap'); if(!el) return;
+  if(!mapInst){
+    mapInst=L.map('leafmap',{zoomControl:true}).setView([-4.65,103.9],10);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap',maxZoom:18}).addTo(mapInst);
+    const locs=[
+      {name:'Banding Agung',lat:-4.72,lng:104.02,farmers:607,groups:22,color:'#7ab648',
+       villages:[{n:'Karang Indah',lat:-4.71,lng:104.01,f:112},{n:'Sumber Makmur',lat:-4.73,lng:104.03,f:138},{n:'Tanjung Agung',lat:-4.74,lng:104.0,f:217}]},
+      {name:'Lumbok Seminung',lat:-4.87,lng:103.97,farmers:357,groups:25,color:'#3a8db5',
+       villages:[{n:'Pancur Mas',lat:-4.83,lng:103.96,f:78},{n:'Tawan Suka Mulya',lat:-4.88,lng:103.95,f:163},{n:'Ujung Rembun',lat:-4.9,lng:103.98,f:175}]},
+      {name:'Mekakau Ilir',lat:-4.52,lng:103.82,farmers:768,groups:44,color:'#d4832a',
+       villages:[{n:'Bunut',lat:-4.51,lng:103.8,f:61},{n:'Air Baru',lat:-4.54,lng:103.83,f:102},{n:'Sinar Marga',lat:-4.5,lng:103.85,f:104},{n:'Galang Tinggi',lat:-4.56,lng:103.82,f:350}]}
+    ];
+    locs.forEach(loc=>{
+      L.circle([loc.lat,loc.lng],{radius:Math.sqrt(loc.farmers)*180,color:loc.color,fillColor:loc.color,fillOpacity:.25,weight:2})
+        .addTo(mapInst)
+        .bindPopup(`<div style="font-family:'Plus Jakarta Sans',sans-serif;min-width:160px"><b style="font-size:14px">📍 ${loc.name}</b><br><br>👨‍🌾 <b>${loc.farmers}</b> farmers<br>🏘 <b>${loc.groups}</b> groups<br><br><small style="color:#888">Click to filter dashboard</small></div>`)
+        .on('click',()=>filterByRegion(loc.name));
+      loc.villages.forEach(v=>{
+        L.circleMarker([v.lat,v.lng],{radius:5,color:loc.color,fillColor:loc.color,fillOpacity:.85,weight:1.5})
+          .addTo(mapInst)
+          .bindTooltip(`<b>${v.n}</b><br/>${v.f} farmers`,{direction:'top',sticky:true});
+      });
+    });
+  } else {
+    mapInst.invalidateSize();
+  }
+}
+
+function filterByRegion(r){
+  document.getElementById('fReg').value=r;
+  const ev=new Event('change'); document.getElementById('fReg').dispatchEvent(ev);
+  document.getElementById('fReg').dispatchEvent(new Event('input'));
+  FS.reg=r;
+  const vSel=document.getElementById('fVil');
+  vSel.innerHTML='<option value="">All Villages</option>';
+  if(VILS[r]) VILS[r].forEach(v=>{const o=document.createElement('option');o.value=o.textContent=v;vSel.appendChild(o);});
+  FS.vil='';
+  updateKPICards();
+  chartsRendered={};
+  if(currentPage!=='overview'){
+    document.querySelectorAll('.sl-item').forEach(el=>{if(el.dataset.page==='overview'){el.click();}});
+  } else renderPage('overview');
+}
+
+// ==============================================================
+// EDITOR
+// ==============================================================
+function openModal(){document.getElementById('moverlay').classList.remove('hide');document.getElementById('mpw').value='';document.getElementById('merr').textContent='';setTimeout(()=>document.getElementById('mpw').focus(),80);}
+function closeModal(){document.getElementById('moverlay').classList.add('hide');}
+function tryUnlock(){
+  if(document.getElementById('mpw').value==='bbsinitiatives2'){
+    locked=false;
+    const b=document.getElementById('ed-lock');
+    b.classList.add('unlocked');
+    b.innerHTML='✅ <strong>Editing is unlocked.</strong> You can now edit, add and delete rows. <button class="btn" style="background:#c2474a;color:#fff;margin-left:auto;padding:6px 12px;font-size:11px" onclick="doLock()">🔒 Lock</button>';
+    ['btn-add-org','btn-add-train','btn-add-kpi'].forEach(id=>{const b=document.getElementById(id);if(b)b.disabled=false;});
+    closeModal();
+    renderEditorTables();
+  } else {
+    document.getElementById('merr').textContent='Incorrect password. Try again.';
+    document.getElementById('mpw').select();
+  }
+}
+function doLock(){
+  locked=true;
+  const b=document.getElementById('ed-lock');
+  b.classList.remove('unlocked');
+  b.innerHTML='🔒 <strong>Editing locked.</strong> Click to unlock and enable inline editing, add/delete rows. <button class="btn btn-g" style="margin-left:auto;padding:6px 12px;font-size:11px" onclick="openModal()">Unlock Editor</button>';
+  ['btn-add-org','btn-add-train','btn-add-kpi'].forEach(id=>{const b=document.getElementById(id);if(b)b.disabled=true;});
+  renderEditorTables();
+}
+document.getElementById('mpw').addEventListener('keydown',e=>{if(e.key==='Enter')tryUnlock();});
+document.getElementById('moverlay').addEventListener('click',e=>{if(e.target===document.getElementById('moverlay'))closeModal();});
+
+function ce(v){return locked?v:`<span contenteditable="true">${v}</span>`;}
+
+function renderEditorTables(){
+  // Org table
+  const ob=document.getElementById('org-ed-tbody'); if(ob){
+    ob.innerHTML=ORG.map((g,i)=>`<tr>
+      <td>${ce(g.id)}</td><td>${ce(g.name)}</td><td>${ce(g.type)}</td>
+      <td>${ce(g.sub)}</td><td>${ce(g.village)}</td><td>${ce(g.status)}</td>
+      <td>${ce(g.male)}</td><td>${ce(g.female)}</td><td>${ce(g.registered)}</td><td>${ce(g.active)}</td>
+      <td><button class="rdup" onclick="dupOrgRow(${i})" ${locked?'disabled':''} title="Duplicate">⊕</button><button class="rdel" onclick="delOrgRow(${i})" ${locked?'disabled':''} title="Delete">✕</button></td>
+    </tr>`).join('');
+    document.getElementById('org-ed-count').textContent=ORG.length+' groups';
+  }
+  // Train table
+  const tb=document.getElementById('train-ed-tbody'); if(tb){
+    tb.innerHTML=TRAINING.map((t,i)=>`<tr>
+      <td>${ce(t.id)}</td><td>${ce(t.date)}</td><td>${ce(t.fgId)}</td><td>${ce(t.group)}</td>
+      <td>${ce(t.sub)}</td><td>${ce(t.comp)}</td><td>${ce(t.sc)}</td><td>${ce(t.topic)}</td>
+      <td>${ce(t.male)}</td><td>${ce(t.female)}</td><td>${ce(t.total)}</td>
+      <td><button class="rdup" onclick="dupTrainRow(${i})" ${locked?'disabled':''}>⊕</button><button class="rdel" onclick="delTrainRow(${i})" ${locked?'disabled':''}>✕</button></td>
+    </tr>`).join('');
+    document.getElementById('train-ed-count').textContent=TRAINING.length+' sessions';
+  }
+  // KPI table
+  const kb=document.getElementById('kpi-ed-tbody'); if(kb){
+    kb.innerHTML=KPI.map((k,i)=>`<tr>
+      <td>${ce(k.out)}</td><td>${ce(k.output)}</td><td>${ce(k.ind)}</td>
+      <td>${ce(k.target.toLocaleString())}</td><td>${ce(k.prog)}</td>
+      <td style="font-weight:700;color:${pctColor(k.pct)}">${Math.round(k.pct*100)}%</td>
+      <td><button class="rdup" onclick="dupKPIRow(${i})" ${locked?'disabled':''}>⊕</button><button class="rdel" onclick="delKPIRow(${i})" ${locked?'disabled':''}>✕</button></td>
+    </tr>`).join('');
+  }
+}
+
+function searchED(tbodyId,q){document.querySelectorAll('#'+tbodyId+' tr').forEach(r=>{r.style.display=!q||r.textContent.toLowerCase().includes(q.toLowerCase())?'':'none';});}
+
+function addOrgRow(){if(locked)return;ORG.unshift({id:'NEW-XXX',name:'New Group',type:'Farmer Group',sub:'Banding Agung',village:'',status:'active',male:0,female:0,registered:0,inactive:0,active:0});renderEditorTables();}
+function dupOrgRow(i){if(locked)return;ORG.splice(i+1,0,{...ORG[i],id:ORG[i].id+'-COPY'});renderEditorTables();}
+function delOrgRow(i){if(locked)return;if(confirm('Delete this group?')){ORG.splice(i,1);renderEditorTables();}}
+function addTrainRow(){if(locked)return;TRAINING.unshift({id:9999,date:'New',fgId:'',group:'',sub:'',comp:'',sc:'',topic:'',male:0,female:0,total:0});renderEditorTables();}
+function dupTrainRow(i){if(locked)return;TRAINING.splice(i+1,0,{...TRAINING[i]});renderEditorTables();}
+function delTrainRow(i){if(locked)return;if(confirm('Delete?')){TRAINING.splice(i,1);renderEditorTables();}}
+function addKPIRow(){if(locked)return;KPI.unshift({out:'New',output:'',ind:'',target:0,prog:0,pct:0});renderEditorTables();}
+function dupKPIRow(i){if(locked)return;KPI.splice(i+1,0,{...KPI[i]});renderEditorTables();}
+function delKPIRow(i){if(locked)return;if(confirm('Delete?')){KPI.splice(i,1);renderEditorTables();}}
+
+// ==============================================================
+// EXPORT
+// ==============================================================
+function exportJSON(){
+  const blob=new Blob([JSON.stringify({org:ORG,training:TRAINING,kpi:KPI},null,2)],{type:'application/json'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='bbs_data_export.json';a.click();
+}
+
+// ==============================================================
+// RESIZE
+// ==============================================================
+function resizeAll(){
+  document.querySelectorAll('[id^="ch-"]').forEach(el=>{
+    const inst=echarts.getInstanceByDom(el);
+    if(inst) inst.resize();
+  });
+  if(mapInst) mapInst.invalidateSize();
+}
+window.addEventListener('resize',resizeAll);
+
+// ==============================================================
+// BOOT
+// ==============================================================
+window.addEventListener('load',()=>{
+  updateKPICards();
+  renderPage('overview');
+  renderEditorTables();
+});
+</script>
+</body>
+</html>
